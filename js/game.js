@@ -107,6 +107,7 @@
   const starHTML = (n, max = 3) => '★'.repeat(n) + '<i>' + '★'.repeat(max - n) + '</i>';
   const hex = c => '#' + c.toString(16).padStart(6, '0');
   function countTo(el, to) { // the number rolls up instead of jumping
+    if (!el) return;
     const from = +el.dataset.v || 0; el.dataset.v = to;
     if (reduce || from === to || from > to) { el.textContent = to; return; }
     const t0 = performance.now(), dur = 700;
@@ -117,14 +118,16 @@
   function refreshAll() {
     if (!sid) return;
     const r = rec();
-    $('who').textContent = r.name + ' · ' + sid;
-    $('starCount').textContent = totalStars(r) + ' / ' + ISL.length * 3;
-    countTo($('coinCount'), r.coins || 0);
+    // each part is filled on its own, so one missing piece can never leave the island list empty
+    const safe = fn => { try { fn(); } catch (e) { console.error(e); } };
+    safe(() => { $('who').textContent = r.name + ' · ' + sid; });
+    safe(() => { $('starCount').textContent = totalStars(r) + ' / ' + ISL.length * 3; });
+    safe(() => countTo($('coinCount'), r.coins || 0));
     $('jlist').innerHTML = ISL.map((isl, i) => {
       const s = (r.islands[isl.id] || {}).stars || 0;
       return `<button class="row" data-i="${i}" style="--tc:${isl.mixed ? '#e2412f' : hex(isl.color)}"><span class="dot">${isl.mixed ? 'Ex' : i + 1}</span><span class="t"><strong>${isl.name}</strong><small>${isl.topic}</small></span><span class="stars">${starHTML(s)}</span></button>`;
     }).join('');
-    buildTags();
+    safe(buildTags);
   }
   $('jlist').addEventListener('click', e => { const b = e.target.closest('.row'); if (b) startRun(+b.dataset.i); });
 
