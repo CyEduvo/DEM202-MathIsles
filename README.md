@@ -12,16 +12,16 @@ Until `config.js` has the Supabase values, the game runs in preview mode: everyt
 
 | Day | Island | Topics |
 |---|---|---|
-| 1 | BODMAS Bay | BODMAS, fractions, decimals |
-| 2 | Percent Peaks | Percentages, rounding, estimation, ratio, proportion |
-| 3 | Equation Falls | Linear equations and word problems |
-| 4 | Gradient Ridge | Straight-line graphs, inequalities |
-| 5 | Pattern Pier | Arithmetic progressions |
-| 6 | Average Atoll | Mean, median, mode |
-| 7 | Logic Lighthouse | Venn diagrams, truth tables, probability |
+| 1 | BODMAS Bay | BODMAS (with negatives and brackets), fractions (+, −, ×, ÷, mixed numbers), decimals |
+| 2 | Percent Peaks | Percentages (increase, decrease, reverse), simple interest, rounding and significant figures, estimation, ratio, direct and inverse proportion, best buys, currency |
+| 3 | Equation Falls | Linear equations (brackets, fractions, unknowns on both sides), changing the subject, word problems |
+| 4 | Gradient Ridge | Straight-line graphs (gradient, intercepts, parallel lines), inequalities and number lines |
+| 5 | Pattern Pier | Arithmetic progressions: terms, nth term formula, sums |
+| 6 | Average Atoll | Mean, median, mode and range, including frequency tables |
+| 7 | Logic Lighthouse | Sets and Venn diagrams, truth tables and De Morgan’s laws, probability (and, or, without replacement) |
 | All | Exam Volcano | Mixed questions from every day |
 
-There are 75 kinds of question. Numbers are random every game, and no question repeats within a game.
+There are 140 kinds of question, from 15 to 27 on each day's island. Numbers are random every game, and no question repeats within a game.
 
 **How a game works**
 

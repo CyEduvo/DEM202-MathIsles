@@ -92,8 +92,8 @@ input{width:100%;font:inherit;font-size:17px;padding:12px 14px;border-radius:14p
 .next:hover{filter:brightness(1.06)}
 .hint{color:var(--muted);font-size:13.5px}
 
-#result{position:fixed;inset:0;display:grid;place-items:center;z-index:9;padding:16px;background:rgba(5,63,82,.4)}
-#result .card{width:min(460px,100%);text-align:center;border-top:10px solid var(--pink)}
+#result{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;z-index:9;padding:16px;background:rgba(5,63,82,.4);overflow-y:auto}
+#result .card{width:min(460px,100%);flex-shrink:0;margin:auto 0;text-align:center;border-top:10px solid var(--pink)}   /* centred when it fits, scrolls from the top when it does not */
 #result h2{font-size:40px;color:var(--coral)}
 #rstars{font-size:56px;letter-spacing:8px;color:#ffb800;margin:6px 0;text-shadow:0 3px 0 #c98a00}
 #rstars i{color:#e8d8b4;text-shadow:none;font-style:normal}
@@ -472,13 +472,25 @@ body:has(#login:not(.hidden)) #logoutBtn{display:none}
 /* wardrobe: the header and the buttons always show; only the list in the middle scrolls */
 .wpanel>*{flex-shrink:0}
 .wpanel .wbody{flex:1 1 auto;min-height:0}
-.wtabs{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
-.wtabs button{padding:6px 4px;font-size:14px;min-height:38px;white-space:nowrap}
+.wtabs{display:grid;grid-template-columns:auto repeat(5,1fr);gap:5px}   /* the first tab, "Characters", is the longest word */
+.wtabs button{padding:6px 6px;font-size:14px;min-height:38px;white-space:nowrap}
 .wfoot{display:flex;gap:8px;flex-wrap:nowrap;margin-top:8px}
 .wfoot button{white-space:nowrap;flex:1 1 0;min-width:0;padding-left:8px;padding-right:8px}
 .wfoot #wSave{flex:1.4 1 0}
-@media(max-width:520px){.wtabs{grid-template-columns:repeat(3,1fr)}}
 .wpanel{overflow:hidden}
+/* phones and short screens: the whole panel scrolls, the Save and Cancel buttons stay pinned at the bottom */
+@media(max-width:900px),(max-height:640px){
+  .wpanel{overflow-y:auto;max-height:62vh;max-height:62dvh;padding-top:12px;padding-bottom:0}
+  .wpanel .wbody{flex:none;min-height:0}
+  .whead h2{font-size:24px}
+  #wIntro{font-size:14px;margin:2px 0}
+  .wgender{margin:4px 0}
+  .wgender small{display:none}
+  .wtabs{display:flex;overflow-x:auto;gap:5px;scrollbar-width:none}
+  .wtabs button{flex:1 0 auto;min-height:36px;padding:4px 10px}
+  .wfoot button{font-size:15px}
+  .wfoot{position:sticky;bottom:0;background:var(--sand);margin:8px -18px 0;padding:8px 18px 12px;box-shadow:0 -8px 12px -8px rgba(0,0,0,.18)}
+}
 
 /* ---------- coins and stars: a drawn coin everywhere, swapped for a real 3D picture once the game has made one ---------- */
 .ic{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;vertical-align:-5px;flex-shrink:0}
@@ -546,3 +558,19 @@ button.invcard:hover{border-color:var(--lagoon);background:#f3fdfd}
 .hsel strong{flex:1;font-size:14px;color:var(--deep);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hsel button{min-height:36px;padding:0 12px}
 @media(max-width:900px){#house{padding:0;align-items:flex-end}.hpanel{width:100%;max-height:48vh;border-radius:24px 24px 0 0}}
+
+/* phones: the brown buttons become one row of icon buttons, so they don't cover the map */
+@media(max-width:640px){
+  #bar .ghost{font-size:13px;padding:6px 9px;min-height:40px}
+  html.icons3d #bar .ghost:not(#mapBtn){font-size:0;gap:0;width:46px;height:46px;min-height:0;padding:0;justify-content:center}
+  html.icons3d #bar .ghost:not(#mapBtn)::before{margin:0;width:32px;height:32px}
+  #bar .pill{font-size:0;gap:5px;padding:3px 9px 3px 5px;min-height:34px}   /* icon and number only: the words "Stars" and "Coins" stay for screen readers */
+  #bar .pill .ic{font-size:13px;width:20px;height:20px}
+  #bar .pill b{font-size:16px}
+  #bar{padding-right:8px}
+  #bar .pill:nth-of-type(3){margin-right:186px}       /* the first row keeps clear of the round buttons; a long coin count wraps instead */
+  #bar .grow{flex:1 0 100%;height:0}                 /* the buttons start a row of their own */
+  .tag{padding:4px 9px 5px}
+  .tag small{font-size:11px}
+  .tag strong{font-size:14px}
+}

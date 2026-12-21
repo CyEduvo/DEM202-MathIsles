@@ -74,7 +74,7 @@
   $('toSignup').addEventListener('click', () => showForm('signupForm'));
   $('toSignin').addEventListener('click', () => showForm('signinForm'));
   $('joinOut').addEventListener('click', async () => { await B.signOut(); showForm('signinForm'); });
-  $('previewGo').addEventListener('click', () => enterGame({ sid: 'PREVIEW', name: 'Guest', islands: {}, topics: {}, kinds: {}, history: [], hints: 0, points: 0, updated: 0 }));
+  $('previewGo').addEventListener('click', () => enterGame({ sid: 'PREVIEW', name: 'Guest', islands: {}, topics: {}, kinds: {}, history: [], hints: 0, points: 0, updated: 0, coins: 0, owned: [], unlocked: [], trophies: [], chests: [] }));
 
   async function logOut() {
     endRun(true);
@@ -1063,8 +1063,9 @@
     if (camera.view && camera.view.enabled && !(wardScene && activeScene === wardScene) && !(houseScene && activeScene === houseScene)) camera.clearViewOffset();   // only the wardrobe shifts the view
     if (activeScene === mapScene) {
       if (!reduce) mapAngle += dt * 0.04;
-      camera.position.set(Math.cos(mapAngle) * 38, 24, Math.sin(mapAngle) * 38);
-      camera.lookAt(0, 1, 0);
+      const far = Math.min(1.6, Math.max(1, 0.9 / camera.aspect));   // tall, narrow screens (phones) step back so every island fits
+      camera.position.set(Math.cos(mapAngle) * 38 * far, 24 * far, Math.sin(mapAngle) * 38 * far);
+      camera.lookAt(0, 1 + 6 * (far - 1), 0);   // and look a little higher, so the islands sit lower, clear of the buttons
       islandMeshes.forEach((g, i) => { const f = g.userData.flag; if (f && !reduce) f.rotation.y = Math.sin(time * 3 + i) * 0.25; });
       mapScene.children.forEach(c => { if (c.userData.cloud) { const a = Math.atan2(c.position.z, c.position.x) + c.userData.cloud * dt; const r = Math.hypot(c.position.x, c.position.z); c.position.x = Math.cos(a) * r; c.position.z = Math.sin(a) * r; } });
       placeTags();
@@ -1701,6 +1702,7 @@
     r.history.push({ i: id, r: res.right, n: res.total, h: res.hints, t: Date.now(), m: res.medal, s: res.seconds });
     r.updated = Date.now();
     if (typeof res.balance === 'number') r.coins = res.balance; else r.coins = (r.coins || 0) + res.coins;
+    r.unlocked = r.unlocked || [];
     (res.unlocked || []).forEach(k => { if (!r.unlocked.includes(k)) r.unlocked.push(k); });
     r.trophies = r.trophies || [];
     (res.trophies || []).forEach(k => { if (!r.trophies.includes(k)) r.trophies.push(k); });
@@ -1714,7 +1716,7 @@
       // preview, or the game could not be started on the server: rewards stay on this screen only
       const res = Object.assign({}, pending.local, { unlocked: [], trophies: B.mode === 'preview' ? B.rules.trophiesFor(pending.island, pending.local, rec().trophies) : [] });
       const sp = AVATAR.speciesFor(pending.island);
-      if (B.mode === 'preview' && sp && res.right === res.total && !run.lost.length && !rec().unlocked.includes('species:' + sp.id)) res.unlocked = ['species:' + sp.id];
+      if (B.mode === 'preview' && sp && res.right === res.total && !run.lost.length && !(rec().unlocked || []).includes('species:' + sp.id)) res.unlocked = ['species:' + sp.id];
       applyResult(res);
       if (res.unlocked.length) showResult(res, res.unlocked);
       showTrophies(res.trophies);

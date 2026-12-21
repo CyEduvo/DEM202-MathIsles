@@ -257,9 +257,18 @@
     function hair(style) {
       if (style === 'none') return;
       const m = M(hairC, { roughness: 0.75 }), R = head.r, Y = head.y;
+      // The cap is a sphere cut open at the face. The cut is tilted back far enough that the front
+      // hairline sits above the eyebrows (BROW_TOP above the head's centre) on every face shape.
+      // The tilt goes into the geometry before the cap is stretched to the face shape, so the cap
+      // keeps the head's own shape and no scalp shows through.
+      const BROW_TOP = 0.215;
       const cap = (thetaLen, tilt, grow = 1.06, sx = 1) => {
-        const c = add(body, new THREE.SphereGeometry(R * grow, 26, 16, 0, Math.PI * 2, 0, Math.PI * thetaLen), m, 0, Y + 0.01, 0.01);
-        c.scale.set(head.sx * sx, head.sy, head.sz); c.rotation.x = tilt; return c;
+        if (a.face === 'square') grow *= 1.045;   // the square head's corners reach further out than a sphere
+        const phi = Math.PI * thetaLen, front = Math.acos(Math.min(0.97, BROW_TOP / (R * grow * head.sy)));
+        const geo = new THREE.SphereGeometry(R * grow, 26, 16, 0, Math.PI * 2, 0, phi);
+        geo.rotateX(Math.max(tilt, phi - front));
+        const c = add(body, geo, m, 0, Y + 0.01, 0.01);
+        c.scale.set(head.sx * sx, head.sy, head.sz); return c;
       };
       const curtain = (yTop, yBot, flare, gap, back = 0) => {   // hair falling down the sides and back, open at the face
         const pts = [], n = 8;
@@ -301,7 +310,10 @@
       if (style === 'curly' || style === 'afro') {
         const big = style === 'afro', n = big ? 16 : 11, Rr = R * (big ? 1.22 : 1.04);
         if (big) { c.scale.multiplyScalar(1.22); c.position.y += 0.05; c.position.z += 0.04; }
-        for (let i = 0; i < n; i++) { const a2 = i / n * Math.PI * 2; add(body, new THREE.SphereGeometry(big ? 0.15 : 0.11, 10, 8), m, Math.cos(a2) * Rr, Y + 0.14 + (i % 2) * 0.08, Math.sin(a2) * Rr * 0.9 + 0.08); }
+        for (let i = 0; i < n; i++) {   // a ring of curls, lifted at the front so it stays above the eyebrows
+          const a2 = i / n * Math.PI * 2, fr = Math.max(0, -Math.sin(a2)), rr = Rr * (1 - 0.3 * fr);
+          add(body, new THREE.SphereGeometry(big ? 0.15 : 0.11, 10, 8), m, Math.cos(a2) * rr, Y + 0.14 + (i % 2) * 0.08 + fr * (big ? 0.2 : 0.16), Math.sin(a2) * rr * 0.9 + 0.08);
+        }
         for (let i = -2; i <= 2; i++) add(body, new THREE.SphereGeometry(big ? 0.12 : 0.09, 10, 8), m, i * 0.1, Y + R * 0.78, -R * 0.62 + Math.abs(i) * 0.04);
       }
     }
