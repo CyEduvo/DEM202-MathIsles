@@ -17,6 +17,9 @@ window.Backend = (() => {
   // plain-words errors for students
   function nice(err) {
     const m = String((err && (err.message || err.error_description)) || err || '');
+    const code = String((err && err.code) || '');
+    if (/email rate limit|over_email_send_rate_limit/i.test(m + ' ' + code)) return 'Too many new accounts at once, so Supabase stopped sending emails. Ask your lecturer to turn off email confirmation in Supabase, then try again.';
+    if ((err && err.status === 429) || /rate limit|too many requests|over_request_rate_limit/i.test(m + ' ' + code)) return 'Too many tries from this network. Wait a minute and try again.';
     if (/invalid login credentials/i.test(m)) return 'That student ID or password is not right.';
     if (/already registered|already exists|User already/i.test(m)) return 'An account with that student ID already exists. Try signing in.';
     if (/password should be at least|weak password/i.test(m)) return 'Choose a longer password (at least 8 characters).';
@@ -79,7 +82,18 @@ window.Backend = (() => {
     if (error) throw new Error(nice(error));
     return myProfile();
   }
+  // Is "Confirm email" switched on in Supabase? If it is, every new student account would try to
+  // send an email to a made-up address, so we stop before asking Supabase to make the account.
+  async function emailConfirmOn() {
+    try {
+      const r = await fetch(cfg.SUPABASE_URL.replace(/\/+$/, '') + '/auth/v1/settings', { headers: { apikey: cfg.SUPABASE_ANON_KEY } });
+      if (!r.ok) return false;
+      const j = await r.json();
+      return j && j.mailer_autoconfirm === false;
+    } catch (e) { return false; }   // can't tell: let Supabase decide
+  }
   async function studentSignUp(id, name, password, code) {
+    if (await emailConfirmOn()) throw new Error('New accounts are not open yet. Ask your lecturer to turn off "Confirm email" in Supabase.');
     const { data, error } = await sb.auth.signUp({ email: idEmail(id), password, options: { data: { student_id: normId(id), name } } });
     if (error) throw new Error(nice(error));
     if (!data.session) throw new Error('Your account was made but is not active yet. Ask your lecturer to turn off email confirmation in Supabase.');
@@ -141,5 +155,5 @@ window.Backend = (() => {
   }
 
   return { mode, normId, nice, session, myProfile, myRecord, studentSignIn, studentSignUp, joinClass, saveRun, signOut,
-    lecturerSignIn, lecturerSignUp, isLecturer, currentEmail, allRecords, getJoinCode, setJoinCode, deleteStudent, starsFor };
+    lecturerSignIn, lecturerSignUp, isLecturer, emailConfirmOn, currentEmail, allRecords, getJoinCode, setJoinCode, deleteStudent, starsFor };
 })();

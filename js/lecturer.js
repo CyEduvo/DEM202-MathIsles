@@ -64,6 +64,9 @@
     } catch (e) { $('dashNote').textContent = 'Could not load the class: ' + e.message; dash.rows = []; }
     if (dash.sel && !dash.rows.some(r => r.sid === dash.sel)) dash.sel = '';
     draw();
+    B.emailConfirmOn().then(on => {
+      if (on) $('dashNote').textContent += ' · Students cannot sign up yet: turn off "Confirm email" in Supabase (Authentication → Sign In / Providers → Email).';
+    });
     B.getJoinCode().then(c => { $('codeNow').textContent = c || '(none)'; }).catch(e => { $('codeNow').textContent = '?'; $('codeMsg').textContent = e.message; });
   }
   function draw(focusSearch) {

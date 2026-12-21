@@ -61,6 +61,7 @@ If a student forgets their password, delete their user in Supabase (**Authentica
 
 - **"Email signups are disabled"** when a student or you create an account: in Supabase go to **Authentication → Sign In / Providers → Email**. Turn on the Email provider and **Allow new users to sign up**, and keep **Confirm email** off.
 - **"Email not confirmed"**, or an account that can't sign in after it was made: turn **Confirm email** off as above. For an account made before that, open **Authentication → Users**, then either confirm the user from its menu or delete it and sign up again.
+- **Nothing seems to happen, or "Too many tries" (error 429 in the browser console)**: Supabase limits how often people on one network can sign up and sign in, and a whole lab shares one network. Go to **Authentication → Rate Limits** and raise the limit for sign-ups and sign-ins (for example to 300 per 5 minutes). If **Confirm email** is on, every new account also tries to send an email, and the built-in email sender only allows a few an hour, so keep it off.
 - **"permission denied for table …"** on the dashboard or in the game: run `supabase/setup.sql` again in the SQL Editor. It is safe to run more than once, and it gives signed-in users the table rights that some projects don't give by default.
 
 ## Who can see what
