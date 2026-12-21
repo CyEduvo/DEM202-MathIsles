@@ -86,12 +86,22 @@
     $('signinId').value = '';
     showForm(B.mode === 'preview' ? 'previewBox' : 'signinForm');
   }
-  $('logoutBtn').addEventListener('click', logOut);
+  // Log out takes two taps (the first one asks "Log out?"), so a stray click can't end a game
+  (function () {
+    const b = $('logoutBtn'); let armed = 0;
+    const disarm = () => { clearTimeout(armed); armed = 0; b.classList.remove('armed'); };
+    b.addEventListener('click', e => {
+      e.preventDefault();
+      if (armed) { disarm(); logOut(); return; }
+      b.classList.add('armed'); armed = setTimeout(disarm, 3500);
+    });
+    document.addEventListener('click', e => { if (armed && !b.contains(e.target)) disarm(); });
+  })();
 
   // ---------------- music (the on/off choice lasts for this visit only) ----------------
   let musicWanted = true;
   const M = window.IslandMusic;
-  function musicLabel() { document.querySelectorAll('.musicBtn').forEach(b => { b.textContent = musicWanted ? 'Music: on' : 'Music: off'; b.setAttribute('aria-pressed', String(musicWanted)); }); }
+  function musicLabel() { document.querySelectorAll('.musicBtn').forEach(b => { const t = musicWanted ? 'Music: on' : 'Music: off'; b.title = t; b.setAttribute('aria-label', t); b.classList.toggle('off', !musicWanted); b.setAttribute('aria-pressed', String(musicWanted)); }); }
   function musicOnGesture() { if (M && musicWanted) M.start(); }
   document.querySelectorAll('.musicBtn').forEach(b => b.addEventListener('click', e => {
     e.preventDefault();
@@ -824,7 +834,11 @@
     graphicsLabel();
   }
   function graphicsLabel() {
-    document.querySelectorAll('.gfxBtn').forEach(b => { b.textContent = 'Graphics: ' + (qAuto ? 'Auto' : quality.name); b.title = qAuto ? `Picks itself (now ${quality.name})` : ''; });
+    document.querySelectorAll('.gfxBtn').forEach(b => {
+      const t = 'Graphics: ' + (qAuto ? `Auto (now ${quality.name})` : quality.name);
+      b.title = t; b.setAttribute('aria-label', t + '. Click to change.');
+      const badge = b.querySelector('.badge'); if (badge) badge.textContent = qAuto ? 'A' : quality.name[0];
+    });
   }
   document.querySelectorAll('.gfxBtn').forEach(b => b.addEventListener('click', e => {
     e.preventDefault();
@@ -1896,9 +1910,22 @@
     if (chest && chest.item) { const [slot, id] = chest.item.split(':'); endRun(true); showMap(); openWardrobe(slot === 'outfit' || slot === 'hat' ? 'clothes' : 'look', chest.item); chest = null; return; }
     $('result').classList.remove('hidden');
   });
-  // close the settings menu when clicking anywhere else
-  document.addEventListener('click', e => document.querySelectorAll('details.menu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
-  addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('details.menu[open]').forEach(d => { d.open = false; }); });
+  // full screen button (hidden where the browser can't do it)
+  (function () {
+    const fs = $('fsBtn'), de = document.documentElement;
+    if (!fs) return;
+    if (!(de.requestFullscreen || de.webkitRequestFullscreen)) { fs.classList.add('hidden'); return; }
+    const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const label = () => { const t = isFull() ? 'Leave full screen' : 'Full screen'; fs.title = t; fs.setAttribute('aria-label', t); fs.classList.toggle('on', isFull()); };
+    fs.addEventListener('click', () => {
+      try {
+        if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        else { const r = (de.requestFullscreen || de.webkitRequestFullscreen).call(de); if (r && r.catch) r.catch(() => {}); }
+      } catch (e) {}
+    });
+    document.addEventListener('fullscreenchange', label); document.addEventListener('webkitfullscreenchange', label);
+    label();
+  })();
 
   // ---------------- start ----------------
   if (has3D) {

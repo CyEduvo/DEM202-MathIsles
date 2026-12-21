@@ -6,7 +6,7 @@
 <script>
 /* Is this page an old copy? Compare with version.json (never cached) and, if a newer version is out,
    open the page again once at a fresh address, so old and new files are never mixed. */
-window.BUILD = '20261221-0852';
+window.BUILD = '20261221-0911';
 (function () {
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -25,7 +25,7 @@ window.BUILD = '20261221-0852';
 <meta name="claude:search" content="A 3D Hawaiian island-hopping maths game for a diploma maths course, with beach music. Students sign in with their student ID, jump across lava-rock stones by picking the right answer as questions go from easy to hard, get hints from a hornbill guide, and meet a cartoon crocodile when they are wrong. Each student has a progress page with a radar chart. A beach quiz game, seaside maths adventure and revision tool.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261221-0852">
+<link rel="stylesheet" href="css/style.css?v=20261221-0911">
 </head>
 <body>
 <div id="stage"></div>
@@ -39,31 +39,83 @@ window.BUILD = '20261221-0852';
   <button class="ghost hidden" id="mapBtn">Back to the map</button>
   <button class="ghost" id="wardBtn">Wardrobe</button>
   <button class="ghost" id="progressBtn">My progress</button>
-  <details class="menu">
-    <summary class="ghost">Settings</summary>
-    <div class="menubox">
-      <button class="ghost musicBtn" aria-pressed="true">Music: on</button>
-      <button class="ghost gfxBtn">Graphics: Auto</button>
-      <button class="ghost" id="logoutBtn">Log out</button>
-    </div>
-  </details>
+</div>
+
+<!-- Game buttons, always at the top right (sign-in screens too) -->
+<div id="sys" role="toolbar" aria-label="Game settings">
+  <button type="button" class="rb musicBtn" aria-pressed="true" title="Music: on" aria-label="Music: on">
+    <svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11"/></svg>
+    <svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+  </button>
+  <button type="button" class="rb gfxBtn" title="Graphics" aria-label="Graphics">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2.5"/><path d="M9 20h6M12 16.5V20"/><path d="M7.5 13l3-3.5 2 2 3.5-4" /></svg>
+    <span class="badge" aria-hidden="true">A</span>
+  </button>
+  <button type="button" class="rb" id="fsBtn" title="Full screen" aria-label="Full screen">
+    <svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+    <svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
+  </button>
+  <button type="button" class="rb exit" id="logoutBtn" title="Log out" aria-label="Log out">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10"/><path d="M14 8l4 4-4 4M18 12H9"/></svg>
+    <span class="ask">Log out?</span>
+  </button>
 </div>
 
 <section id="login">
   <div class="card">
-    <div class="sunset" aria-hidden="true">
-      <svg viewBox="0 0 460 150" preserveAspectRatio="xMidYMax slice">
-        <circle cx="330" cy="118" r="52" fill="#fff1b8"/>
-        <path d="M0 118 Q60 108 120 118 T240 118 T360 118 T480 118 V150 H0Z" fill="#19c3c0"/>
-        <path d="M0 132 Q60 122 120 132 T240 132 T360 132 T480 132 V150 H0Z" fill="#0b8fa0"/>
-        <path d="M392 118 Q398 70 410 34" stroke="#5b3416" stroke-width="7" fill="none" stroke-linecap="round"/>
-        <path d="M410 34 q-34 -6 -52 14 q26 -16 52 -10 q-40 10 -44 36 q20 -24 46 -32 q-4 30 6 50 q2 -30 -4 -52 q22 10 32 34 q-6 -28 -30 -38 q30 -4 46 12 q-16 -22 -52 -14z" fill="#2e7d4a"/>
-        <g fill="#ff4f8b"><circle cx="70" cy="40" r="9"/><circle cx="84" cy="34" r="9"/><circle cx="88" cy="50" r="9"/><circle cx="74" cy="56" r="9"/><circle cx="62" cy="50" r="9"/></g><circle cx="76" cy="46" r="5" fill="#ffd23f"/>
+    <div class="sunset">
+      <svg viewBox="0 0 460 180" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="bSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5e62"/><stop offset=".42" stop-color="#ff9346"/><stop offset=".78" stop-color="#ffc56a"/><stop offset="1" stop-color="#ffe6a8"/></linearGradient>
+          <radialGradient id="bGlow"><stop offset="0" stop-color="#fffbe6"/><stop offset=".35" stop-color="#ffe9a6" stop-opacity=".85"/><stop offset="1" stop-color="#ffcf6e" stop-opacity="0"/></radialGradient>
+          <linearGradient id="bSun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffdf0"/><stop offset="1" stop-color="#ffd977"/></linearGradient>
+          <linearGradient id="bSea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fd9cf"/><stop offset=".45" stop-color="#14a9b5"/><stop offset="1" stop-color="#07708a"/></linearGradient>
+          <linearGradient id="bFar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b0567a"/><stop offset="1" stop-color="#d9787a"/></linearGradient>
+          <linearGradient id="bLeaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#47b562"/><stop offset="1" stop-color="#1f6e3f"/></linearGradient>
+          <linearGradient id="bTrunk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8a5228"/><stop offset=".5" stop-color="#b47a43"/><stop offset="1" stop-color="#6b3c1a"/></linearGradient>
+        </defs>
+        <rect width="460" height="180" fill="url(#bSky)"/>
+        <g class="rays" fill="#fff6cf" opacity=".22">
+          <path d="M300 118 L280 -60 L320 -60Z"/><path d="M300 118 L380 -40 L410 -20Z"/><path d="M300 118 L460 10 L470 40Z"/><path d="M300 118 L190 -40 L220 -55Z"/><path d="M300 118 L120 0 L135 -25Z"/><path d="M300 118 L60 60 L70 35Z"/>
+        </g>
+        <circle cx="300" cy="118" r="96" fill="url(#bGlow)"/>
+        <circle cx="300" cy="118" r="40" fill="url(#bSun)"/>
+        <g class="cloud c1" fill="#fff3e4" opacity=".9"><ellipse cx="70" cy="40" rx="30" ry="9"/><ellipse cx="88" cy="33" rx="18" ry="10"/><ellipse cx="58" cy="35" rx="13" ry="8"/></g>
+        <g class="cloud c2" fill="#ffe2cf" opacity=".75"><ellipse cx="200" cy="24" rx="26" ry="7"/><ellipse cx="214" cy="18" rx="14" ry="8"/></g>
+        <g fill="none" stroke="#7a2f2a" stroke-width="2" stroke-linecap="round" opacity=".7"><path d="M150 52 q5 -5 10 0 q5 -5 10 0"/><path d="M175 42 q4 -4 8 0 q4 -4 8 0"/></g>
+        <path d="M128 121 Q160 98 190 108 Q212 96 240 121Z" fill="url(#bFar)" opacity=".85"/>
+        <path d="M178 104 q-2 -10 2 -20" stroke="#9a4a63" stroke-width="2.5" fill="none"/><path d="M180 84 q-9 -1 -13 5 M180 84 q9 -2 13 4 M180 84 q-2 -7 -8 -9 M180 84 q4 -6 10 -6" stroke="#9a4a63" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <path d="M352 121 Q380 104 404 112 Q430 102 470 121Z" fill="url(#bFar)" opacity=".7"/>
+        <rect y="119" width="460" height="61" fill="url(#bSea)"/>
+        <g class="shimmer" fill="#fff4c2"><rect x="268" y="124" width="64" height="3" rx="1.5" opacity=".9"/><rect x="278" y="131" width="44" height="3" rx="1.5" opacity=".7"/><rect x="286" y="138" width="28" height="2.5" rx="1.2" opacity=".55"/><rect x="292" y="144" width="16" height="2" rx="1" opacity=".4"/></g>
+        <g class="waves" fill="none" stroke="#e9fffb" stroke-linecap="round">
+          <path d="M-40 128 q15 -4 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0" stroke-width="1.6" opacity=".45"/>
+          <path d="M-20 150 q20 -5 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0" stroke-width="2.2" opacity=".35"/>
+        </g>
+        <g class="twinkle" fill="#fffbe0"><path d="M230 134 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6z"/><path d="M360 146 l1.3 3.2 3.2 1.3 -3.2 1.3 -1.3 3.2 -1.3 -3.2 -3.2 -1.3 3.2 -1.3z"/><path d="M150 140 l1.1 2.7 2.7 1.1 -2.7 1.1 -1.1 2.7 -1.1 -2.7 -2.7 -1.1 2.7 -1.1z"/></g>
+        <path d="M300 180 Q360 150 430 156 Q455 158 470 164 V180Z" fill="#f6c879"/>
+        <path d="M318 180 Q370 160 430 163 Q452 165 470 170 V180Z" fill="#ffdc9a"/>
+        <path d="M418 168 C 414 130 404 92 386 52" stroke="url(#bTrunk)" stroke-width="9" fill="none" stroke-linecap="round"/>
+        <g stroke="#6b3c1a" stroke-width="1.4" opacity=".55"><path d="M411 150 h12M407 130 h11M401 110 h11M395 92 h10M389 74 h9"/></g>
+        <g fill="url(#bLeaf)" stroke="#185c34" stroke-width="1.2" stroke-linejoin="round">
+          <path d="M386 52 Q348 26 312 48 Q330 46 340 54 Q362 48 388 58Z"/>
+          <path d="M386 52 Q352 52 334 96 Q346 86 352 88 Q366 64 390 58Z"/>
+          <path d="M386 52 Q394 18 368 2 Q376 18 372 24 Q388 32 392 54Z"/>
+          <path d="M386 52 Q418 20 456 32 Q444 36 444 42 Q414 40 390 58Z"/>
+          <path d="M386 52 Q428 50 446 90 Q436 84 430 86 Q414 62 388 60Z"/>
+          <path d="M386 52 Q408 74 406 106 Q400 96 394 96 Q394 72 382 60Z"/>
+          <g fill="none" stroke="#2f8a4c" stroke-width="1.1" opacity=".8"><path d="M386 52 Q352 38 318 49"/><path d="M388 54 Q358 62 340 92"/><path d="M388 52 Q392 24 370 4"/><path d="M388 52 Q420 28 452 33"/><path d="M388 56 Q426 56 442 86"/><path d="M386 56 Q404 78 404 102"/></g>
+        </g>
+        <g fill="#7a4520"><circle cx="383" cy="59" r="4.5"/><circle cx="391" cy="60" r="4.5"/><circle cx="387" cy="64" r="4"/></g>
+        <g transform="translate(36 34)"><g fill="#ff4f8b" stroke="#d6336c" stroke-width="1"><ellipse cx="0" cy="-10" rx="7" ry="10"/><ellipse cx="9.5" cy="-3" rx="7" ry="10" transform="rotate(72 9.5 -3)"/><ellipse cx="6" cy="8" rx="7" ry="10" transform="rotate(144 6 8)"/><ellipse cx="-6" cy="8" rx="7" ry="10" transform="rotate(216 -6 8)"/><ellipse cx="-9.5" cy="-3" rx="7" ry="10" transform="rotate(288 -9.5 -3)"/></g><circle r="4" fill="#ffd23f"/><path d="M0 0 l6 -12" stroke="#ffd23f" stroke-width="1.6"/></g>
+        <path d="M0 180 V172 Q40 166 80 172 T160 172 T240 172 T320 172 T400 172 T480 172 V180Z" fill="#fff5dc"/>
       </svg>
-      <h1>Maths Isles</h1>
+      <div class="ttl">
+        <span class="ribbon">DEM202 · Seaside maths adventure</span>
+        <h1>Maths Isles</h1>
+      </div>
     </div>
     <div class="form">
-      <p class="sub">A seaside maths adventure · DEM202</p>
 
       <form id="signinForm" class="hidden" autocomplete="on">
         <label for="signinId">Student ID</label>
@@ -109,7 +161,6 @@ window.BUILD = '20261221-0852';
 
       <div class="err" id="loginErr" role="alert"></div>
       <p class="small" id="loadNote">Loading the islands…</p>
-      <div class="loginfoot"><button type="button" class="linkbtn gfxBtn">Graphics: Auto</button><button type="button" class="linkbtn musicBtn" aria-pressed="true">Music: on</button></div>
     </div>
   </div>
 </section>
@@ -241,14 +292,14 @@ window.BUILD = '20261221-0852';
   </div>
 </section>
 
-<script src="config.js?v=20261221-0852"></script>
-<script src="js/questions.js?v=20261221-0852"></script>
-<script src="js/avatar.js?v=20261221-0852"></script>
+<script src="config.js?v=20261221-0911"></script>
+<script src="js/questions.js?v=20261221-0911"></script>
+<script src="js/avatar.js?v=20261221-0911"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="js/backend.js?v=20261221-0852"></script>
-<script src="js/music.js?v=20261221-0852"></script>
-<script src="js/progress.js?v=20261221-0852"></script>
+<script src="js/backend.js?v=20261221-0911"></script>
+<script src="js/music.js?v=20261221-0911"></script>
+<script src="js/progress.js?v=20261221-0911"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/game.js?v=20261221-0852"></script>
+<script src="js/game.js?v=20261221-0911"></script>
 </body>
 </html>
