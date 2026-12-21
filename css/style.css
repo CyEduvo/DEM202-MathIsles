@@ -38,7 +38,7 @@ input{width:100%;font:inherit;font-size:17px;padding:12px 14px;border-radius:14p
 
 /* wooden signs on the map */
 #tags{position:fixed;inset:0;pointer-events:none;z-index:3}
-.tag{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;background:linear-gradient(#d39858,#b5733b);color:#fff8e8;padding:6px 14px 7px;border-radius:10px;text-align:center;box-shadow:0 5px 0 #7a4720,0 10px 18px rgba(0,0,0,.25);min-width:126px;border:2px solid #7a4720}
+.tag{position:absolute;left:0;top:0;transform:translate(-50%,-100%);will-change:transform;pointer-events:auto;background:linear-gradient(#d39858,#b5733b);color:#fff8e8;padding:6px 14px 7px;border-radius:10px;text-align:center;box-shadow:0 5px 0 #7a4720,0 10px 18px rgba(0,0,0,.25);min-width:126px;border:2px solid #7a4720}
 .tag::after{content:"";position:absolute;left:50%;bottom:-16px;width:6px;height:12px;margin-left:-3px;background:#7a4720;border-radius:0 0 3px 3px}
 .tag:hover{filter:brightness(1.08)}
 .tag small{display:block;font-size:12.5px;font-weight:800;color:#ffe2a8}
@@ -219,3 +219,69 @@ tr.sel td{background:#ffe2a8}
 #rbest{font-weight:800;color:var(--pink);margin:4px 0 0}
 #retryBtn{margin-top:8px}
 @media(prefers-reduced-motion:reduce){#intro .banner,#qcard.enter,.opt,#rstars span,.hudpop,.qd.now{animation:none!important}}
+
+/* ---------- polish: top bar, settings, transitions, buttons ---------- */
+.pill .ic{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:14px;line-height:1}
+.pill .ic.star{background:#ffd23f;color:#7a4b00}
+.pill .ic.shell{background:radial-gradient(circle at 50% 80%,#fff3c4 0 18%,#ffcf3a 19% 100%);clip-path:polygon(50% 100%,0 35%,15% 8%,50% 0,85% 8%,100% 35%)}
+.pill.who{background:rgba(255,243,214,.92);color:var(--deep);border-color:#fff}
+.pill.bump{animation:bump .5s cubic-bezier(.2,1.8,.4,1)}
+@keyframes bump{40%{transform:scale(1.14)}}
+.menu{position:relative}
+.menu summary{list-style:none;display:flex;align-items:center;min-height:44px;border-radius:14px;cursor:pointer;user-select:none}
+.menu summary::-webkit-details-marker{display:none}
+.menu summary::after{content:"";margin-left:8px;border:6px solid transparent;border-top-color:currentColor;transform:translateY(3px)}
+.menu[open] summary{background:#fff}
+.menubox{position:absolute;right:0;top:calc(100% + 8px);display:grid;gap:8px;padding:10px;background:var(--sand);border-radius:18px;box-shadow:0 14px 40px rgba(5,63,82,.35);border:2px solid #f0dcb0;min-width:200px;z-index:12;animation:menuIn .18s ease-out}
+.menubox .ghost{width:100%;text-align:left}
+@keyframes menuIn{from{opacity:0;transform:translateY(-6px)}}
+.loginfoot{align-items:center}
+
+button:not(:disabled):active{transform:translateY(3px)}
+.opt:not(:disabled):active{transform:translateY(4px);box-shadow:0 2px 0 var(--od),0 6px 12px rgba(0,0,0,.2)}
+.next:not(:disabled):active,.go:not(:disabled):active{box-shadow:0 2px 0 #0e8c8a}
+.opt{--od:#8a6a3a;min-height:60px;transition:transform .12s,box-shadow .12s}
+.opt span:last-child{line-height:1.25}
+.opt:hover:not(:disabled){transform:translateY(-3px);box-shadow:0 9px 0 var(--od),0 16px 26px rgba(0,0,0,.25)}
+.tag{transition:filter .15s}
+.tag:hover{filter:brightness(1.1) drop-shadow(0 0 8px rgba(255,236,170,.9))}
+
+/* wave wipe between the map and an island */
+#wipe{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden}
+#wipe div{position:absolute;left:-10%;width:120%;height:140%;bottom:-150%;border-radius:45% 45% 0 0}
+#wipe .w1{background:#19c3c0}#wipe .w2{background:#0b8fa0}#wipe .w3{background:var(--deep)}
+#wipe.in div{animation:waveIn .38s cubic-bezier(.5,0,.6,1) forwards}
+#wipe.in .w2{animation-delay:.05s}#wipe.in .w3{animation-delay:.1s}
+#wipe.out div{bottom:-20%;animation:waveOut .42s cubic-bezier(.4,0,.5,1) forwards}
+#wipe.out .w1{animation-delay:.1s}#wipe.out .w2{animation-delay:.05s}
+@keyframes waveIn{to{bottom:-20%}}
+@keyframes waveOut{to{bottom:130%}}
+
+/* result card stats */
+.rstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 4px}
+.rstats div{background:#fff;border-radius:16px;padding:8px 4px;border:2px solid #f0dcb0;animation:optIn .4s cubic-bezier(.2,1.5,.4,1) both}
+.rstats b{display:block;font-family:"Lilita One";font-weight:400;font-size:26px;color:var(--deep);line-height:1.1}
+.rstats small{font-weight:800;color:var(--muted);font-size:12.5px}
+#rtext:empty{display:none}
+@media(max-width:420px){.rstats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* feedback heading badge */
+#fbhead{display:flex;align-items:center;gap:10px}
+#fbhead::before{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:22px;font-family:Nunito,sans-serif;font-weight:800}
+#feedback.good #fbhead::before{content:"✓";background:var(--ok)}
+#feedback.bad #fbhead::before{content:"✗";background:var(--no)}
+#feedback{animation:cardUp .32s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes cardUp{from{transform:translate(-50%,24px);opacity:0}to{transform:translateX(-50%);opacity:1}}
+
+/* frame counter, only with ?fps in the address */
+#fpsBox{position:fixed;left:8px;bottom:8px;z-index:50;background:rgba(0,0,0,.6);color:#9ff;font:700 12px/1.4 monospace;padding:4px 8px;border-radius:8px;pointer-events:none}
+
+@media(max-width:600px){#bar{gap:6px;padding:8px}.pill{padding:5px 10px;min-height:36px}.pill.who{display:none}}
+@media(prefers-reduced-motion:reduce){#feedback,.rstats div,.pill.bump,.menubox{animation:none!important}}
+
+/* reload: checking the sign-in, and the welcome-back notice */
+.checking{display:flex;align-items:center;gap:12px;font-weight:800;color:var(--deep);padding:18px 4px;font-size:17px}
+.spin{width:26px;height:26px;border-radius:50%;border:4px solid var(--sand2);border-top-color:var(--lagoon);animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.notice{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:35;width:min(520px,calc(100% - 24px));background:var(--sand);border-radius:18px;padding:14px 16px;box-shadow:0 14px 40px rgba(5,63,82,.35);border-left:8px solid var(--mango);display:flex;gap:12px;align-items:center;font-weight:700;animation:cardUp .3s ease-out both}
+.notice .next{flex:none;min-height:40px;padding:0 18px;font-size:17px}

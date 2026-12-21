@@ -14,14 +14,20 @@
 <div id="tags"></div>
 
 <div id="bar" class="hidden">
-  <div class="pill" id="who"></div>
-  <div class="pill">Stars <b id="starCount">0</b></div>
-  <div class="pill">Points <b id="pointCount">0</b></div>
+  <div class="pill who" id="who"></div>
+  <div class="pill"><span class="ic star" aria-hidden="true">★</span>Stars <b id="starCount">0</b></div>
+  <div class="pill"><span class="ic shell" aria-hidden="true"></span>Points <b id="pointCount">0</b></div>
   <div class="grow"></div>
   <button class="ghost hidden" id="mapBtn">Back to the map</button>
   <button class="ghost" id="progressBtn">My progress</button>
-  <button class="ghost musicBtn" aria-pressed="true">Music: on</button>
-  <button class="ghost" id="logoutBtn">Log out</button>
+  <details class="menu">
+    <summary class="ghost">Settings</summary>
+    <div class="menubox">
+      <button class="ghost musicBtn" aria-pressed="true">Music: on</button>
+      <button class="ghost gfxBtn">Graphics: Auto</button>
+      <button class="ghost" id="logoutBtn">Log out</button>
+    </div>
+  </details>
 </div>
 
 <section id="login">
@@ -80,9 +86,11 @@
         <button class="go" id="previewGo" type="button">Set sail</button>
       </div>
 
+      <div id="checkBox" class="hidden checking"><span class="spin" aria-hidden="true"></span>Welcome back! Checking your sign-in…</div>
+
       <div class="err" id="loginErr" role="alert"></div>
       <p class="small" id="loadNote">Loading the islands…</p>
-      <div class="loginfoot"><span></span><button type="button" class="linkbtn musicBtn" aria-pressed="true">Music: on</button></div>
+      <div class="loginfoot"><button type="button" class="linkbtn gfxBtn">Graphics: Auto</button><button type="button" class="linkbtn musicBtn" aria-pressed="true">Music: on</button></div>
     </div>
   </div>
 </section>
@@ -126,6 +134,7 @@
   <div class="card">
     <h2 id="rtitle">Island cleared!</h2>
     <div id="rstars"></div>
+    <div id="rstats" class="rstats"></div>
     <p id="rtext"></p>
     <p id="rbest"></p>
     <div class="btns"><button class="ghost" id="againBtn">Play again</button><button class="next" id="homeBtn">Back to the map</button></div>
@@ -133,6 +142,8 @@
     <button class="ghost hidden" id="retryBtn">Try saving again</button>
   </div>
 </section>
+
+<div id="wipe" class="hidden" aria-hidden="true"><div class="w1"></div><div class="w2"></div><div class="w3"></div></div>
 
 <section id="progress" class="hidden overlay">
   <div class="card wide">
