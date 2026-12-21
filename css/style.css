@@ -136,6 +136,10 @@ textarea{width:100%;font:14px/1.4 ui-monospace,Consolas,monospace;padding:10px;b
 .radar .ring{fill:none;stroke:#e6d3a8;stroke-width:1.2}
 .radar .spoke{stroke:#e6d3a8;stroke-width:1.2}
 .radar .axis{font:700 14px Nunito,sans-serif;fill:#4a3a28}
+.radar{overflow:visible}
+.radar .pt{cursor:help}
+.radar .pt:hover circle:first-child{r:8}
+.radar .axis{cursor:help}
 .radar .tick{font:700 11px Nunito,sans-serif;fill:#a08a66}
 .legend{display:flex;gap:16px;justify-content:center;font-size:14px;font-weight:700;flex-wrap:wrap}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px}
