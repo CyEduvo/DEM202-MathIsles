@@ -25,17 +25,35 @@ There are 75 kinds of question. Numbers are random every game, and no question r
 
 **How a game works**
 
-- **25 questions per island**, planned as 10 easy, 8 medium and 7 hard. Three right in a row moves the student up a level, two wrong in a row moves them down, and students who already score well on a topic start a little higher. It never goes below easy.
+- **25 questions per island**, planned as 10 easy, 8 medium and 7 hard. Three right in a row moves the student up a level, two wrong in a row moves them down, and it never goes below easy. After 10 or more answers on a topic, a student who gets 85% or more right starts a level higher, and one under 45% starts a level lower.
+- **Three answers to choose from**, each a stepping stone. A right answer is a jump to the next stone. After a wrong answer, the stone sinks and a crocodile snaps (on Exam Volcano, a mini dragon). Either way the game shows the method.
+- **Hints from the hornbill:** the first step of the method for that exact question, never the answer. A right answer after a hint earns half the coins.
 - **3 lives and a checkpoint every 5 questions.** A wrong answer costs a life. Losing all three sends the student back to the last checkpoint with new questions, so guessing doesn't get them through. Lives refill at each checkpoint.
+- **Stars:** 3 stars for 90% right, 2 for 70%, 1 for 50%.
 - **A timer for each island.** Finishing with at least half right earns a gold, silver or bronze medal for speed (gold under 11:40, silver under 17:55, bronze under 26:15).
 - **A bonus round** of 3 quick questions in 60 seconds, worth 15 coins each.
-- **A treasure chest** after every game: wooden, bronze, silver or gold by stars. It holds coins and sometimes a wardrobe item or something for the house. A chest that isn't opened straight away waits in the **Inventory** to open later; the database picks what's inside only when it's opened, once.
-- **Coins** are the only currency. A right answer earns 10 coins (5 with a hint) plus up to 10 more for a streak, a speed medal adds 75, 40 or 15, and chests add more. Coins buy hats, outfits, hair styles and eyes in the shop (150 to 1,250 coins).
+- **A treasure chest** after every game, by stars. A chest that isn't opened straight away waits in the **Inventory** to open later. The database picks what's inside only when it's opened, once, and the item is always something the student doesn't have yet.
+
+  | Chest | Stars | Coins | Item |
+  |---|---|---|---|
+  | Wooden | 0 | 25 to 50 | none |
+  | Bronze | 1 | 50 to 100 | 1 in 4 chance, worth up to 300 |
+  | Silver | 2 | 100 to 175 | 1 in 2 chance, worth up to 600 |
+  | Gold | 3 | 175 to 300 | always, worth up to 1,250 |
+
+- **Coins** are the only currency. A right answer earns 10 coins (5 with a hint) plus up to 10 more for a streak, a speed medal adds 75, 40 or 15, and chests add more. Coins buy things in the shop for 100 to 1,250 coins: hair styles, eyes, a mouth, outfits, bottoms, shoes, hats, accessories and furniture for the house.
+- **Character builder:** students choose skin, body, face shape, hair, eyebrows, eyes, mouth and cheeks for free, and dress their character from the wardrobe.
 - **Characters:** every student starts as the Island Explorer. Getting all 25 right on an island without losing a life wins that island's character (a turtle, crab, frog, parrot, monkey, bear, robot and dragon).
 - **Trophies (44):** for each island, one for finishing it, one for a gold time, one for keeping all lives, one for all 25 right and one for a perfect bonus round, plus four big goals (10 and 20 right in a row, finishing every island, gold on every island). Later islands give silver and gold trophies, and Exam Volcano's glow with lava. Only the database gives them out.
 - **My house:** each student has a room to decorate with their trophies and furniture (7 free things, 8 more in the shop or in chests). They tap to pick something, drag to move it and turn it. The database checks every saved room: only trophies they've won, only things they own, everything inside the walls.
 - **Exam Volcano** is a lava ride instead of a lagoon, and a wrong answer brings a mini dragon that breathes fire and leaves the hero cartoon-sooty for a moment.
 - **Review:** after each game, students can step through every question they got wrong: their answer, the right answer, the method and a fresh worked example. It changes nothing in their score.
+
+**My progress** shows each student their stars (out of 24), coins, characters (out of 9), trophies (out of 44), questions answered and percent right overall, a chart of their strengths on each day's topic, their results on each island, the skills to practise next and their recent games.
+
+**The lecturer dashboard** shows the whole class's strengths on each day's topic, the topics to reteach first, a list of students, and each student's weakest skills and recent games. From there the lecturer can copy the table for Excel, change the class code and delete one student's results.
+
+**Settings** are the round buttons at the top right: music on or off, graphics (Auto, High, Medium or Low; Auto lowers the quality by itself on slow lab computers), full screen and log out. The game also moves less when the computer is set to reduce motion.
 
 ## One-time setup (about 15 minutes)
 
@@ -47,13 +65,11 @@ There are 75 kinds of question. Numbers are random every game, and no question r
 
 ### 2. Connect the game
 
-1. In Supabase, open **Project Settings**. Copy the **Project URL** and the **anon public** key. They are under **API**, or under **Data API** and **API Keys** in newer versions of the dashboard.
-2. Put them in `config.js`:
-   ```js
-   SUPABASE_URL: 'https://your-project.supabase.co',
-   SUPABASE_ANON_KEY: 'your anon public key',
-   ```
-   The anon key is meant to be public: the rules in `setup.sql` decide what each person can see. **Never put the `service_role` key in this file.**
+1. In Supabase, open **Project Settings**. Copy the **Project URL** and the **anon public** (publishable) key. They are under **API**, or under **Data API** and **API Keys** in newer versions of the dashboard.
+2. On GitHub, open the repository's **Settings → Secrets and variables → Actions** and add two repository secrets: `SUPABASE_URL` with the Project URL and `SUPABASE_ANON_KEY` with the anon key. Don't put them in any file in the repository: the deploy builds `config.js` from these secrets (see [Supabase settings and deploying](#supabase-settings-and-deploying)).
+3. In **Settings → Pages**, set Source to **GitHub Actions**, then push to `main` or run the **Deploy to GitHub Pages** workflow.
+
+   The anon key is meant to be public: the rules in `setup.sql` decide what each person can see. **Never use the `service_role` key**; the deploy refuses it.
 
 ### 3. Make your lecturer account
 
@@ -96,15 +112,21 @@ These two values are meant to be public: the live game still sends them to every
 
 ## Releasing an update
 
-Run `node tools/set-version.js` before you push. It gives the release a new version in `version.json` and on every script and style link. When a page opens, it checks `version.json` and, if a newer version is out, opens itself again once at a fresh address, so a browser never mixes old and new files.
+Run `node tools/set-version.js` before you push to `main`. It gives the release a new version in `version.json` and on every script and style link. When a page opens, it checks `version.json` and, if a newer version is out, opens itself again once at a fresh address, so a browser never mixes old and new files.
 
 ## Files
 
 - `index.html`, `css/style.css`, `js/game.js`: the game and its 3D world (three.js r128)
 - `js/questions.js`: question generators, hints, difficulty levels and the adaptive game plan
 - `js/avatar.js`: the wardrobe catalogue and the 3D characters (keep the item list in step with `supabase/setup.sql`)
+- `js/house.js`: the trophies and the furniture for each student's house (keep the furniture list in step with `supabase/setup.sql`)
 - `js/music.js`: the original beach tune and sound effects (Web Audio)
 - `js/progress.js`: progress pages and dashboard charts
 - `js/backend.js`: Supabase sign-in and saving
 - `lecturer.html`, `js/lecturer.js`: lecturer dashboard
 - `supabase/setup.sql`: tables, rules and functions for Supabase
+- `config.example.js`: the template for `config.js`, which is built at deploy and never committed
+- `tools/write-config.js`: builds `config.js` from the GitHub secrets (used by the deploy)
+- `tools/set-version.js`: gives a release its new version
+- `.github/workflows/pages.yml`: the deploy to GitHub Pages
+- `version.json`: the current release's version
