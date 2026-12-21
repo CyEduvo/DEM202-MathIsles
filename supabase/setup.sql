@@ -131,5 +131,15 @@ create policy "students add own answers" on public.answers
   for insert to authenticated
   with check (user_id = auth.uid() and exists (select 1 from public.runs r where r.id = run_id and r.user_id = auth.uid()));
 
+-- Table rights for signed-in users. Some Supabase projects don't give these
+-- automatically. The policies above still decide which rows each person sees.
+grant usage on schema public to authenticated;
+grant select, delete on public.profiles to authenticated;
+grant select on public.lecturers to authenticated;
+grant select, update on public.class_settings to authenticated;
+grant select, insert on public.runs to authenticated;
+grant select, insert on public.answers to authenticated;
+grant usage on all sequences in schema public to authenticated;
+
 -- Nobody signed out can read or write anything
 revoke all on public.profiles, public.lecturers, public.class_settings, public.runs, public.answers from anon;

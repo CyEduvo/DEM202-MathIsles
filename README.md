@@ -57,6 +57,12 @@ Students open the game, choose **Create your account**, and type their name, stu
 
 If a student forgets their password, delete their user in Supabase (**Authentication → Users**) and ask them to sign up again. This also deletes their saved results.
 
+## If something goes wrong
+
+- **"Email signups are disabled"** when a student or you create an account: in Supabase go to **Authentication → Sign In / Providers → Email**. Turn on the Email provider and **Allow new users to sign up**, and keep **Confirm email** off.
+- **"Email not confirmed"**, or an account that can't sign in after it was made: turn **Confirm email** off as above. For an account made before that, open **Authentication → Users**, then either confirm the user from its menu or delete it and sign up again.
+- **"permission denied for table …"** on the dashboard or in the game: run `supabase/setup.sql` again in the SQL Editor. It is safe to run more than once, and it gives signed-in users the table rights that some projects don't give by default.
+
 ## Who can see what
 
 - Students see only their own results. The database rules enforce this, not the game.
