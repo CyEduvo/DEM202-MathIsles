@@ -1,6 +1,6 @@
 # Maths Isles
 
-A 3D island-hopping maths game for **DEM202 Essential Mathematics for Coding**. Students sign in, sail to an island for each day's topic, and jump across stepping stones by choosing the right answer. Questions go from easy to hard, a hornbill gives hints, and a cartoon crocodile appears after a wrong answer. Every answer shows the method.
+A 3D island-hopping maths game for **DEM202 Essential Mathematics for Coding**. Students sign in, dress their own character, sail to an island for each day's topic, and jump across stepping stones by choosing the right answer. Questions go from easy to hard and adjust to how each student is doing, a hornbill gives hints, and a crocodile is waiting after a wrong answer. Every answer shows the method, and a review after each game goes through the mistakes.
 
 - **Student game:** `index.html`
 - **Lecturer dashboard:** `lecturer.html` (not linked from the game)
@@ -19,9 +19,20 @@ Until `config.js` has the Supabase values, the game runs in preview mode: everyt
 | 5 | Pattern Pier | Arithmetic progressions |
 | 6 | Average Atoll | Mean, median, mode |
 | 7 | Logic Lighthouse | Venn diagrams, truth tables, probability |
-| All | Exam Volcano | 15 mixed questions |
+| All | Exam Volcano | Mixed questions from every day |
 
-There are 75 kinds of question. Numbers are random every game. Each game has 10 questions (4 easy, 3 medium, 3 hard), or 15 on the volcano (5 of each). No question repeats within a game, and the same kind never comes twice in a row.
+There are 75 kinds of question. Numbers are random every game, and no question repeats within a game.
+
+**How a game works**
+
+- **25 questions per island**, planned as 10 easy, 8 medium and 7 hard. Three right in a row moves the student up a level, two wrong in a row moves them down, and students who already score well on a topic start a little higher. It never goes below easy.
+- **3 lives and a checkpoint every 5 questions.** A wrong answer costs a life. Losing all three sends the student back to the last checkpoint with new questions, so guessing doesn't get them through. Lives refill at each checkpoint.
+- **A timer for each island.** Finishing with at least half right earns a gold, silver or bronze medal for speed (gold under 11:40, silver under 17:55, bronze under 26:15).
+- **A bonus round** of 3 quick questions in 60 seconds, worth 15 points each.
+- **A treasure chest** after every game: wooden, bronze, silver or gold by stars. It holds coins, points and sometimes a wardrobe item.
+- **Coins** come from right answers, medals and chests, and buy hats, outfits, hair styles and eyes in the shop.
+- **Characters:** every student starts as the Island Explorer. Getting all 25 right on an island without losing a life wins that island's character (a turtle, crab, frog, parrot, monkey, bear, robot and dragon).
+- **Review:** after each game, students can step through every question they got wrong: their answer, the right answer, the method and a fresh worked example. It changes nothing in their score.
 
 ## One-time setup (about 15 minutes)
 
@@ -62,6 +73,7 @@ If a student forgets their password, delete their user in Supabase (**Authentica
 - **"Email signups are disabled"** when a student or you create an account: in Supabase go to **Authentication → Sign In / Providers → Email**. Turn on the Email provider and **Allow new users to sign up**, and keep **Confirm email** off.
 - **"Email not confirmed"**, or an account that can't sign in after it was made: turn **Confirm email** off as above. For an account made before that, open **Authentication → Users**, then either confirm the user from its menu or delete it and sign up again.
 - **Nothing seems to happen, or "Too many tries" (error 429 in the browser console)**: Supabase limits how often people on one network can sign up and sign in, and a whole lab shares one network. Go to **Authentication → Rate Limits** and raise the limit for sign-ups and sign-ins (for example to 300 per 5 minutes). If **Confirm email** is on, every new account also tries to send an email, and the built-in email sender only allows a few an hour, so keep it off.
+- **"The class database needs an update"** in the game: run the whole of `supabase/setup.sql` again in the SQL Editor. It keeps all existing data.
 - **"permission denied for table …"** on the dashboard or in the game: run `supabase/setup.sql` again in the SQL Editor. It is safe to run more than once, and it gives signed-in users the table rights that some projects don't give by default.
 
 ## Who can see what
@@ -69,12 +81,15 @@ If a student forgets their password, delete their user in Supabase (**Authentica
 - Students see only their own results. The database rules enforce this, not the game.
 - Only accounts listed in the `lecturers` table can see the whole class.
 - Anyone with the address can open the game itself, because GitHub Pages sites are public. Without the class code, they can't save anything.
-- Scores are worked out in the student's browser before saving, so a determined student could send a made-up score. Treat the dashboard as practice data, not as a formal assessment.
+- Points, coins, medals, chests, unlocks and purchases are worked out in the database (`finish_run`, `open_chest`, `buy_item`, `save_avatar`), not trusted from the game. The database checks that a game was started first, took a believable time, has 25 main answers that match the island, and can be saved only once. Students can't write to the score, coin or wardrobe tables directly.
+- What the database can't check is whether each answer was really right, because the questions are made in the browser. A determined student who reads the game's code could still claim right answers. Treat the dashboard as practice data, not as a formal assessment.
+- Names are shown as plain text everywhere, and the database strips `<` and `>` from them. When you copy the table to Excel, names that start with `=`, `+`, `-` or `@` get a `'` in front so they can't run as formulas.
 
 ## Files
 
 - `index.html`, `css/style.css`, `js/game.js`: the game and its 3D world (three.js r128)
-- `js/questions.js`: question generators, hints and difficulty levels
+- `js/questions.js`: question generators, hints, difficulty levels and the adaptive game plan
+- `js/avatar.js`: the wardrobe catalogue and the 3D characters (keep the item list in step with `supabase/setup.sql`)
 - `js/music.js`: the original beach tune and sound effects (Web Audio)
 - `js/progress.js`: progress pages and dashboard charts
 - `js/backend.js`: Supabase sign-in and saving

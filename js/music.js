@@ -178,7 +178,16 @@ window.IslandMusic = (() => {
         o.type = 'sine'; o.frequency.setValueAtTime(1500 + i * 300, t + dt); o.frequency.exponentialRampToValueAtTime(2600 + i * 300, t + dt + 0.07);
         o.connect(g); g.connect(d); env(g, t + dt, 0.15, 0.005, 0.08); o.start(t + dt); o.stop(t + dt + 0.12);
       });
-    } else if (kind === 'pop') steel(ctx, d, t, hz(91), 0.18);
+    } else if (kind === 'growl') { // a low rumble as the croc closes in
+      const o = ctx.createOscillator(), o2 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(55, t); o.frequency.linearRampToValueAtTime(70, t + 0.9);
+      o2.type = 'sawtooth'; o2.frequency.setValueAtTime(57, t); o2.frequency.linearRampToValueAtTime(66, t + 0.9);
+      lp.type = 'lowpass'; lp.frequency.value = 260;
+      o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(d); env(g, t, 0.35, 0.25, 0.7);
+      o.start(t); o2.start(t); o.stop(t + 1.1); o2.stop(t + 1.1);
+    } else if (kind === 'checkpoint') [79, 84, 88, 91].forEach((n, i) => steel(ctx, d, t + i * 0.1, hz(n), 0.2));
+    else if (kind === 'lose') [67, 63, 60].forEach((n, i) => steel(ctx, d, t + i * 0.18, hz(n), 0.24));
+    else if (kind === 'pop') steel(ctx, d, t, hz(91), 0.18);
   }
 
   return { start, stop, sfx, get playing() { return playing; }, supported: !!AC };

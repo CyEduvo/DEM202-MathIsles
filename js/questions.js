@@ -1392,7 +1392,36 @@
     return out;
   }
 
-  const API = { G, ISLANDS, KIND_NAMES, KIND_ISLAND, KIND_TIER, HINTS, make, buildRun, helpers: { N, RM, F, FR, gcd, lineEq, setT, median, MINUS, COLS } };
+  // Adaptive games: the plan goes easy → medium → hard, and the game asks for each question when it is
+  // needed, at the level that suits how the student is doing. Never the same question twice in a game.
+  function runMaker(island, n) {
+    // easy → medium → hard, in roughly 40% / 30% / 30% parts (25 questions: 10, 8, 7)
+    const e = Math.round(n * 0.4), m = Math.round(n * 0.3), split = [e, m, n - e - m];
+    const plan = [];
+    split.forEach((c, t) => { for (let k = 0; k < c; k++) plan.push(t + 1); });
+    const seen = new Set(), bags = {};
+    let last = null;
+    function next(tier) {
+      const t = Math.max(1, Math.min(3, tier)) - 1;
+      if (!bags[t] || !bags[t].length) bags[t] = island.tiers[t].slice().sort(() => Math.random() - 0.5);
+      let i = bags[t].findIndex(x => x !== last);
+      if (i < 0) i = 0;
+      let type = bags[t].splice(i, 1)[0];
+      let r, tries = 0;
+      do {
+        r = make(type); tries++;
+        if (tries % 40 === 0) type = island.tiers[t][Math.floor(Math.random() * island.tiers[t].length)];   // this kind is used up: try another
+      } while (seen.has(r.q) && tries < 200);
+      seen.add(r.q); last = type;
+      r.tier = t + 1;
+      const opts = [{ t: r.ans, ok: true }, ...r.wrongs.slice(0, 2).map(w => ({ t: w.t, ok: false, why: w.why }))];
+      opts.sort(() => Math.random() - 0.5);
+      return Object.assign(r, { opts });
+    }
+    return { plan, next, seen };
+  }
+
+  const API = { G, ISLANDS, KIND_NAMES, KIND_ISLAND, KIND_TIER, HINTS, make, buildRun, runMaker, helpers: { N, RM, F, FR, gcd, lineEq, setT, median, MINUS, COLS } };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.DEM = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

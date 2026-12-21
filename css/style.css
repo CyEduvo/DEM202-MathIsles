@@ -124,7 +124,7 @@ th{font-size:13px;color:var(--muted)}
 .loginfoot{display:flex;justify-content:space-between;margin-top:6px}
 .codebox{margin:12px 0;padding:12px;background:#fff;border-radius:14px;border:2px dashed var(--sand2)}
 textarea{width:100%;font:14px/1.4 ui-monospace,Consolas,monospace;padding:10px;border-radius:12px;border:2px solid var(--wood2);background:#fff;color:var(--ink);resize:vertical}
-.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}
 .tile{background:#fff;border-radius:16px;padding:12px 14px;border-bottom:5px solid var(--lagoon)}
 .tile:nth-child(2){border-color:var(--mango)}.tile:nth-child(3){border-color:var(--coral)}.tile:nth-child(4){border-color:var(--pink)}
 .tile b{display:block;font-family:"Lilita One";font-weight:400;font-size:30px;color:var(--deep);line-height:1.1}
@@ -285,3 +285,145 @@ button:not(:disabled):active{transform:translateY(3px)}
 @keyframes spin{to{transform:rotate(360deg)}}
 .notice{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:35;width:min(520px,calc(100% - 24px));background:var(--sand);border-radius:18px;padding:14px 16px;box-shadow:0 14px 40px rgba(5,63,82,.35);border-left:8px solid var(--mango);display:flex;gap:12px;align-items:center;font-weight:700;animation:cardUp .3s ease-out both}
 .notice .next{flex:none;min-height:40px;padding:0 18px;font-size:17px}
+
+/* ---------- lives, clock, checkpoints ---------- */
+#qmeta{align-items:center}
+.lives{display:inline-flex;gap:2px;font-size:20px;line-height:1;color:#e2412f;text-shadow:0 1px 0 #8a1020}
+.lives .heart.gone{color:#e6d3a8;text-shadow:none;transform:scale(.85)}
+.clock{font-family:"Lilita One";font-weight:400;font-size:18px;padding:1px 10px;border-radius:999px;background:#fff;border:2px solid #e6d3a8;color:var(--deep);min-width:64px;text-align:center}
+.clock.gold{border-color:#f2b600;background:#fff6cf}.clock.silver{border-color:#9fb3c2;background:#eef3f6}.clock.bronze{border-color:#cd7f45;background:#fbe9dc}
+.clock.bonus{background:var(--coral);color:#fff;border-color:#c4462c}.clock.hurry{animation:pulse2 .5s ease-in-out infinite}
+@keyframes pulse2{50%{transform:scale(1.12)}}
+.qd.cp::after{content:"";position:absolute;right:-5px;top:-6px;width:4px;height:22px;background:var(--palm);border-radius:2px}
+.chip.bonus{background:var(--pink)}
+#qcard.bonus{border-top-color:var(--pink)}
+.fbnote{margin:10px 0 0;font-weight:800;color:var(--no)}
+.fbnote:empty{display:none}
+
+/* medals */
+.medals{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.medal{display:inline-block;padding:3px 12px;border-radius:999px;font-weight:800;font-size:13px;color:#3b2a10;border:2px solid rgba(0,0,0,.1)}
+.medal.gold{background:#ffd23f}.medal.silver{background:#dfe7ee}.medal.bronze{background:#e8a46f}.medal.none{background:#fff;color:var(--muted)}
+.medal.big{font-size:15px;padding:5px 16px;margin:4px 0 2px}
+.introErr{color:#fff;background:#c4462c;border-radius:12px;padding:6px 10px;font-weight:800}
+.introErr:empty{display:none}
+
+/* bonus banner reuses the island banner look */
+#bonus{position:fixed;inset:0;z-index:8;display:grid;place-items:center;padding:16px;background:rgba(5,63,82,.25)}
+#bonus .banner{text-align:center;background:linear-gradient(#ff6fae,#ff8a5b);color:#fff;border-radius:28px;padding:22px 30px 24px;box-shadow:0 10px 0 #b8325f,0 24px 60px rgba(0,0,0,.35);border:4px solid #fff3d6;animation:bannerIn .55s cubic-bezier(.2,1.6,.4,1) both;max-width:min(520px,100%)}
+#bonus small{font-weight:800;color:#5b1230;letter-spacing:.5px}
+#bonus h2{font-size:clamp(36px,6vw,54px);text-shadow:0 4px 0 #b8325f;margin:4px 0}
+#bonus p{font-weight:800;color:#4a1028;margin:6px 0 0}
+
+/* result extras */
+.unlock{display:grid;gap:6px;justify-items:center;margin-top:12px;padding:14px;border-radius:18px;background:linear-gradient(#fff3c4,#ffe08a);border:3px solid #f2b600;animation:optIn .5s cubic-bezier(.2,1.5,.4,1) both}
+.unlock strong{font-family:"Lilita One";font-weight:400;font-size:22px;color:var(--deep)}
+.unlock span{font-weight:700}
+button.review{margin-top:12px;width:100%;background:#fff;color:var(--deep);border:3px solid var(--lagoon);font-weight:800;font-size:17px}
+button.review:hover{background:#e9fbfb}
+
+/* ---------- review after a game ---------- */
+.rv{width:min(680px,100%);max-height:calc(100vh - 32px);overflow:auto;border-top:10px solid var(--lagoon)}
+.rvhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.rvhead small{font-weight:800;color:var(--wood)}
+.rvhead h2{font-size:30px;color:var(--deep)}
+.rvq{font-family:"Lilita One";font-size:clamp(20px,2.6vw,26px);color:var(--deep);margin:10px 0;line-height:1.25}
+.rvans{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rvans div{border-radius:16px;padding:10px 12px;border:3px solid}
+.rvans small{display:block;font-weight:800;font-size:13px}
+.rvans b{font-size:19px}
+.rvans .mine{border-color:var(--no);background:#fde3dd}.rvans .mine small{color:var(--no)}
+.rvans .right{border-color:var(--ok);background:#dcf6e6}.rvans .right small{color:var(--ok)}
+.rvwhy{font-weight:700;margin:10px 0 0}
+.rvwhy:empty{display:none}
+.rv h3{margin-top:14px;font-size:20px;color:var(--ocean)}
+.rvsteps,.rvex ol{margin:6px 0 0;padding:10px 14px 10px 34px;background:#fff;border-radius:14px;border:2px dashed var(--sand2)}
+.rvsteps li,.rvex li{margin:3px 0;font-size:16.5px}
+.rvtip{background:#e9fbfb;border-radius:12px;padding:8px 12px;font-weight:700;margin:10px 0 4px}
+.rvtip:empty{display:none}
+.rvex{margin-top:6px;padding:12px;border-radius:16px;background:#fff8e8;border:2px solid #f0dcb0}
+.rvexa{font-weight:800;color:var(--ok);margin:8px 0 0}
+.small{font-size:13px;text-align:center;margin:8px 0 0}
+@media(max-width:520px){.rvans{grid-template-columns:1fr}}
+
+/* ---------- wardrobe ---------- */
+#wardrobe{position:fixed;inset:0;z-index:12;display:flex;justify-content:flex-end;align-items:stretch;padding:66px 14px 14px;pointer-events:none}
+.wpanel{pointer-events:auto;width:min(480px,100%);display:flex;flex-direction:column;padding:18px 18px 14px;max-height:100%;border-top:8px solid var(--pink)}
+.whead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.whead h2{font-size:32px;color:var(--deep)}
+.wcoins{display:flex;align-items:center;gap:6px;font-weight:800;background:var(--deep);color:#fff;padding:5px 12px;border-radius:999px}
+.wcoins b{color:var(--mango);font-family:"Lilita One";font-weight:400;font-size:19px}
+.wgender{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.wgender label{font-weight:800}
+.wgender select{font:inherit;font-weight:700;border-radius:12px;border:2px solid var(--wood2);padding:6px 10px;background:#fff;min-height:40px}
+.wgender small{color:var(--muted);font-size:12.5px;width:100%}
+.wtabs{display:flex;gap:6px;margin:4px 0 8px}
+.wtabs button{flex:1;background:#fff;border:2px solid #f0dcb0;font-weight:800;color:var(--wood);min-height:40px}
+.wtabs button.on{background:var(--deep);color:#fff;border-color:var(--deep)}
+.wbody{overflow:auto;flex:1;padding-right:2px}
+.wgroup{margin:6px 0 12px}
+.wgroup h4{margin:0 0 6px;font-size:14px;color:var(--wood);text-transform:uppercase;letter-spacing:.6px}
+.wrow{display:flex;flex-wrap:wrap;gap:8px}
+.wchip{background:#fff;border:2px solid #f0dcb0;border-radius:14px;padding:6px 12px;font-weight:800;color:var(--ink);min-height:44px;text-align:left;display:flex;flex-direction:column;justify-content:center}
+.wchip small{font-weight:700;color:var(--muted);font-size:11.5px;line-height:1.2}
+.wchip.on{border-color:var(--lagoon);background:#e9fbfb;box-shadow:0 0 0 3px rgba(25,195,192,.25)}
+.wchip.locked{opacity:.6;background:#f7efe0}
+.wchip.locked span::before{content:"🔒 ";font-size:12px}
+.wchip.new{animation:pulse2 .8s ease-in-out 3}
+.wchip.swatch{width:44px;height:44px;padding:0;border-radius:50%;background:var(--sw);border:3px solid #fff;box-shadow:0 0 0 2px #e6d3a8}
+.wchip.swatch.on{box-shadow:0 0 0 3px var(--lagoon)}
+.shop{display:grid;gap:8px}
+.shoprow{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #f0dcb0;border-radius:14px;padding:8px 10px}
+.shoprow .st{flex:1}
+.shoprow strong{display:block}
+.shoprow small{color:var(--muted);font-weight:700}
+.shoprow.owned{background:#f1fbf5;border-color:#bfe8cf}
+button.buy{background:var(--mango);color:#5b3416;font-family:"Lilita One";font-size:17px;padding:0 14px;box-shadow:0 4px 0 #c98a00}
+button.buy:disabled{opacity:.5;box-shadow:none;cursor:default}
+.wpanel .btns{margin-top:10px}
+.ic.coin{background:#ffd23f;color:#7a4b00;font-family:"Lilita One";font-size:13px}
+@media(max-width:900px){#wardrobe{padding:0;align-items:flex-end}.wpanel{width:100%;max-height:58vh;border-radius:24px 24px 0 0}}
+@media(prefers-reduced-motion:reduce){.unlock,#bonus .banner,.clock.hurry,.wchip.new{animation:none!important}}
+
+/* ---------- treasure chest ---------- */
+.chestbtn{margin-top:12px;width:100%;display:flex;align-items:center;justify-content:center;gap:12px;background:linear-gradient(#ffd23f,#f2a900);color:#5b3416;font-family:"Lilita One";font-size:21px;box-shadow:0 6px 0 #b77b00;min-height:56px;animation:pulse2 1.4s ease-in-out infinite}
+.chestbtn.wood{background:linear-gradient(#d39858,#a8692f);color:#fff8e8;box-shadow:0 6px 0 #7a4720}
+.chestbtn.bronze{background:linear-gradient(#f0a874,#c9743a);box-shadow:0 6px 0 #8f4c1f}
+.chestbtn.silver{background:linear-gradient(#f2f6f9,#b9c7d3);box-shadow:0 6px 0 #7f93a3}
+.chestbtn .mini{width:34px;height:26px;border-radius:6px 6px 4px 4px;background:#7a4720;border:3px solid #ffe08a;position:relative}
+.chestbtn .mini::after{content:"";position:absolute;left:12px;top:6px;width:6px;height:8px;background:#ffe08a;border-radius:2px}
+#chest{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,rgba(255,236,170,.35),rgba(5,40,52,.88) 60%);padding:16px}
+.chestwrap{position:relative;display:grid;justify-items:center;gap:14px;width:min(520px,100%)}
+#chest .rays{position:absolute;top:-40px;width:420px;height:420px;border-radius:50%;background:repeating-conic-gradient(rgba(255,226,120,.55) 0 10deg,transparent 10deg 24deg);opacity:0;transform:scale(.3);pointer-events:none;-webkit-mask:radial-gradient(circle,#000 30%,transparent 70%);mask:radial-gradient(circle,#000 30%,transparent 70%)}
+#chest.open .rays{animation:rays 6s linear infinite,raysIn .6s ease-out forwards}
+@keyframes rays{to{rotate:360deg}}
+@keyframes raysIn{to{opacity:1;transform:scale(1)}}
+.box{--c1:#ffd23f;--c2:#d89a00;--wood:#8a4f24;position:relative;width:200px;height:170px;cursor:pointer;margin-top:60px;filter:drop-shadow(0 18px 18px rgba(0,0,0,.45))}
+.box.wood{--c1:#c9a06a;--c2:#8a6236}.box.bronze{--c1:#f0a874;--c2:#b4622c}.box.silver{--c1:#f2f6f9;--c2:#9fb0be}.box.gold{--c1:#ffd23f;--c2:#d89a00}
+.box .base{position:absolute;left:0;right:0;bottom:0;height:105px;border-radius:10px 10px 14px 14px;background:linear-gradient(90deg,var(--c2) 0 14px,var(--wood) 14px calc(100% - 14px),var(--c2) calc(100% - 14px));border:5px solid var(--c2)}
+.box .base i{position:absolute;left:0;right:0;top:34px;height:14px;background:var(--c1)}
+.box .base b{position:absolute;left:50%;top:14px;width:34px;height:42px;margin-left:-17px;background:var(--c1);border-radius:8px;border:4px solid var(--c2)}
+.box .base b::after{content:"";position:absolute;left:10px;top:10px;width:6px;height:12px;background:var(--wood);border-radius:3px}
+.box .lid{position:absolute;left:-4px;right:-4px;top:0;height:76px;border-radius:60px 60px 10px 10px;background:linear-gradient(90deg,var(--c2) 0 16px,#9a5a2b 16px calc(100% - 16px),var(--c2) calc(100% - 16px));border:5px solid var(--c2);transform-origin:50% 100%;z-index:2}
+.box .lid i{position:absolute;left:0;right:0;bottom:16px;height:14px;background:var(--c1)}
+.box.shake{animation:chestShake .9s ease-in-out infinite}
+@keyframes chestShake{10%,50%,90%{transform:rotate(-3deg)}30%,70%{transform:rotate(3deg)}100%{transform:none}}
+/* tapped: it crouches, leaps, spins twice in the air and lands with a bounce, then opens */
+.box.jump{animation:chestJump 1.15s cubic-bezier(.3,.7,.4,1) forwards}
+@keyframes chestJump{0%{transform:none}12%{transform:scale(1.14,.82)}48%{transform:translateY(-160px) rotateY(360deg) scale(.95,1.08)}80%{transform:translateY(0) rotateY(720deg) scale(1.16,.8)}90%{transform:rotateY(720deg) scale(.96,1.06)}100%{transform:rotateY(720deg)}}
+.flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:31}
+.flash.go{animation:flash .6s ease-out}
+@keyframes flash{15%{opacity:.9}100%{opacity:0}}
+#chest.open .lid{animation:lidOpen .55s cubic-bezier(.2,1.6,.4,1) forwards}
+@keyframes lidOpen{to{transform:translateY(-34px) rotateX(70deg) rotate(-12deg)}}
+#chest.open .box::before{content:"";position:absolute;left:20px;right:20px;top:40px;height:60px;border-radius:50%;background:radial-gradient(#fff7c2,rgba(255,210,63,0));filter:blur(6px);animation:glow 1.2s ease-out forwards;z-index:1}
+@keyframes glow{from{opacity:0;transform:scaleY(.2)}to{opacity:1;transform:scaleY(2.4) translateY(-30px)}}
+.chesttitle{font-family:"Lilita One";font-size:clamp(26px,4vw,36px);color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35);margin:0;text-align:center}
+.loot{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.loot div{background:var(--sand);border-radius:16px;padding:10px 16px;min-width:120px;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.25);animation:lootIn .6s cubic-bezier(.2,1.6,.4,1) both}
+.loot b{display:block;font-family:"Lilita One";font-weight:400;font-size:26px;color:var(--deep)}
+.loot small{font-weight:800;color:var(--muted)}
+.loot .item{background:linear-gradient(#fff3c4,#ffe08a);border:3px solid #f2b600}
+@keyframes lootIn{from{transform:translateY(60px) scale(.4);opacity:0}to{transform:none;opacity:1}}
+#chest .err{color:#fff}
+@media(prefers-reduced-motion:reduce){.chestbtn,#chest .rays,.box.shake,.box.jump,.flash.go,.loot div,#chest.open .lid{animation:none!important}#chest.open .rays{opacity:1;transform:none}#chest.open .lid{transform:translateY(-34px) rotate(-12deg)}}

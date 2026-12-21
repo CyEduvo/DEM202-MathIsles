@@ -24,7 +24,7 @@
   function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = label; }
   async function afterSignIn() {
     const r = await B.myRecord();
-    if (!r) { showForm('joinForm'); $('loginErr').textContent = 'One more step: join your class with the class code.'; return; }
+    if (!r) { $('login').classList.remove('hidden'); showForm('joinForm'); $('loginErr').textContent = 'One more step: join your class with the class code.'; return; }
     enterGame(r);
   }
   function enterGame(r) {
@@ -34,6 +34,7 @@
     $('bar').classList.remove('hidden');
     musicOnGesture();
     showMap();
+    if (!r.avatar || !r.avatar.species) setTimeout(() => { if (!run) openWardrobe('char'); }, 500);   // first time: make your explorer
   }
   $('signinForm').addEventListener('submit', async e => {
     e.preventDefault();
@@ -119,6 +120,7 @@
     $('who').textContent = r.name + ' · ' + sid;
     $('starCount').textContent = totalStars(r) + ' / ' + ISL.length * 3;
     countTo($('pointCount'), r.points || 0);
+    countTo($('coinCount'), r.coins || 0);
     $('jlist').innerHTML = ISL.map((isl, i) => {
       const s = (r.islands[isl.id] || {}).stars || 0;
       return `<button class="row" data-i="${i}" style="--tc:${isl.mixed ? '#e2412f' : hex(isl.color)}"><span class="dot">${isl.mixed ? 'Ex' : i + 1}</span><span class="t"><strong>${isl.name}</strong><small>${isl.topic}</small></span><span class="stars">${starHTML(s)}</span></button>`;
@@ -403,41 +405,10 @@
     addGulls(mapScene, 5);
   }
 
-  // ---------- the explorer: an original round beach hero ----------
+  // ---------- the explorer: the student's own character from the wardrobe ----------
   function buildExplorer() {
-    const g = new THREE.Group();
-    const body = new THREE.Group();
-    body.add(mesh(new THREE.SphereGeometry(0.42, 14, 12), mat(0xff6b4a, { flatShading: false }), 0, 0.82, 0)); // aloha shirt
-    for (let i = 0; i < 6; i++) body.add(mesh(new THREE.SphereGeometry(0.06, 6, 5), mat(0xffe14d), Math.cos(i) * 0.36, 0.75 + (i % 3) * 0.13, -Math.abs(Math.sin(i)) * 0.25 - 0.18)); // shirt flowers
-    body.add(mesh(new THREE.CylinderGeometry(0.4, 0.36, 0.3, 12), mat(0x2b6fd6), 0, 0.5, 0)); // shorts
-    const lei = mesh(new THREE.TorusGeometry(0.33, 0.07, 6, 16), mat(0xff4f8b), 0, 1.13, 0); lei.rotation.x = Math.PI / 2; body.add(lei);
-    const head = mesh(new THREE.SphereGeometry(0.4, 16, 14), mat(0xe9a877, { flatShading: false }), 0, 1.5, 0);
-    body.add(head);
-    for (const x of [-0.14, 0.14]) {
-      body.add(mesh(new THREE.SphereGeometry(0.11, 10, 8), mat(0xffffff, { flatShading: false }), x, 1.56, -0.33));
-      body.add(mesh(new THREE.SphereGeometry(0.055, 8, 6), mat(0x10253a), x, 1.56, -0.43));
-    }
-    const band = mesh(new THREE.TorusGeometry(0.4, 0.06, 6, 18), mat(0x2fbf4a), 0, 1.72, 0); band.rotation.x = Math.PI / 2; body.add(band);
-    const tail = mesh(new THREE.BoxGeometry(0.1, 0.06, 0.4), mat(0x2fbf4a), 0, 1.68, 0.45); tail.rotation.x = 0.5; body.add(tail);
-    body.add(mesh(new THREE.BoxGeometry(0.42, 0.5, 0.24), mat(0xf2c14e), 0, 0.88, 0.42)); // backpack
-    for (const x of [-0.17, 0.17]) {
-      body.add(mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.3, 6), mat(0xe9a877), x, 0.25, 0));
-      body.add(mesh(new THREE.BoxGeometry(0.22, 0.16, 0.36), mat(0xe2412f), x, 0.08, -0.06)); // big sneakers
-    }
-    const arms = [];
-    for (const sx of [-1, 1]) {
-      const arm = new THREE.Group(); arm.position.set(sx * 0.4, 1.0, 0);
-      const up = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.42, 6), mat(0xe9a877)); up.position.y = -0.2; arm.add(up);
-      arm.add(mesh(new THREE.SphereGeometry(0.09, 8, 6), mat(0xe9a877), 0, -0.42, 0));
-      arm.rotation.z = sx * 0.35;
-      arm.userData.dyn = true;
-      body.add(arm); arms.push([arm, sx]);
-    }
-    bake(body);
-    g.add(body);
-    g.userData.body = body;
-    g.userData.arms = arms;
-    return g;
+    const r = rec();
+    return AVATAR.build(THREE, AVATAR.clean(r && r.avatar, r && r.gender), bake);
   }
 
   // ---------- text on a sprite ----------
@@ -500,7 +471,7 @@
     disposeScene(runScene);
     runScene = new THREE.Scene();
     setupScene(runScene, 22, 70);
-    const n = run.qs.length;
+    const n = run.n;
     const len = (n + 3) * ROW + 20;
     makeSea(runScene, Math.max(160, len * 1.4), 0, -len / 2);
     const fxStart = fx.length;
@@ -544,6 +515,8 @@
 
   function makeStones(qi) {
     const q = run.qs[qi];
+    // the answer labels on earlier stones go, so only this question's answers show
+    runScene.children.forEach(c => { if (c.userData.qi !== undefined && c.userData.qi < qi) c.children.slice().forEach(ch => { if (ch.isSprite) dropObj(ch); }); });
     const z = -(qi + 1) * ROW;
     stonesNow = q.opts.map((o, k) => {
       const g = new THREE.Group();
@@ -557,6 +530,7 @@
       sp.position.set(0, 1.9, 0); g.add(sp);
       g.position.set(stoneX(k, q.opts.length), -2.6, z);
       g.traverse(c => { c.userData.k = k; });
+      g.userData.qi = qi;
       runScene.add(g);
       tween(0.55, t => { g.position.y = -2.6 + 2.6 * easeOutBack(t); ring.position.y = 0.06 - g.position.y; });
       return g;
@@ -744,39 +718,56 @@
     tween(0.9, t => { s.position.y = pos.y + t * 3.2; s.rotation.y = t * 9; s.scale.setScalar(1 + t * 0.6 - (t > 0.7 ? (t - 0.7) * 5 : 0)); }, () => dropObj(s));
   }
 
-  // ---------------- the crocodile: a friendly cartoon croc that only snaps ----------------
+  // ---------------- the crocodile: a big swamp croc with yellow eyes (scary, never gory) ----------------
   function buildCroc() {
-    const g = new THREE.Group();                     // faces +z, towards the camera
-    const green = mat(0x4cbb47, { flatShading: false }), dark = mat(0x2f8f3a), belly = mat(0xe6f2a2, { flatShading: false });
-    const white = mat(0xffffff, { flatShading: false }), pink = mat(0xff8fa3, { flatShading: false }), black = mat(0x10253a);
-    // body and tail
-    const body = mesh(new THREE.SphereGeometry(0.9, 16, 12), green); body.scale.set(1.05, 0.7, 1.7); body.position.set(0, -0.25, -1.55); g.add(body);
-    const bel = mesh(new THREE.SphereGeometry(0.85, 16, 12), belly); bel.scale.set(0.95, 0.5, 1.55); bel.position.set(0, -0.45, -1.5); g.add(bel);
-    for (let i = 0; i < 5; i++) for (const sx of [-0.28, 0.28]) { const sc = mesh(new THREE.ConeGeometry(0.11, 0.24, 4), dark); sc.position.set(sx, 0.32 - i * 0.02, -0.9 - i * 0.38); g.add(sc); }
-    const tail = [];
-    let tz = -3.0;
-    for (let i = 0; i < 4; i++) { const seg = new THREE.Group(); seg.position.set(0, -0.25, tz); const sm = mesh(new THREE.SphereGeometry(0.42 - i * 0.08, 12, 10), green); sm.scale.set(1, 0.7, 1.6); seg.add(sm); g.add(seg); tail.push(seg); tz -= 0.55 - i * 0.05; }
-    // head: upper and lower jaws that hinge at the back
-    const upper = new THREE.Group(); upper.position.set(0, 0.05, -0.55); g.add(upper);
-    const snout = mesh(new THREE.SphereGeometry(0.62, 16, 12), green); snout.scale.set(1, 0.42, 1.75); snout.position.set(0, 0.12, 0.95); upper.add(snout);
-    const roof = mesh(new THREE.SphereGeometry(0.56, 16, 12), pink); roof.scale.set(0.92, 0.2, 1.65); roof.position.set(0, 0.0, 0.95); upper.add(roof);
-    for (const sx of [-0.33, 0.33]) {
-      upper.add(mesh(new THREE.SphereGeometry(0.27, 14, 12), green, sx, 0.42, 0.1));             // eye bump
-      upper.add(mesh(new THREE.SphereGeometry(0.2, 14, 12), white, sx, 0.5, 0.2));
-      const pupil = mesh(new THREE.BoxGeometry(0.05, 0.17, 0.04), black); pupil.position.set(sx, 0.52, 0.39); upper.add(pupil);
-      const lid = mesh(new THREE.SphereGeometry(0.215, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2.4), dark); lid.position.set(sx, 0.52, 0.2); lid.rotation.x = 0.5; upper.add(lid);
-      upper.add(mesh(new THREE.SphereGeometry(0.06, 8, 6), dark, sx * 0.45, 0.33, 1.95));          // nostril
+    const g = new THREE.Group();                     // faces +z, towards the camera; the body trails away behind
+    const skin = mat(0x3d5a2a), ridge = mat(0x223316), belly = mat(0xa9a36a);
+    const mouth = mat(0x6e1d27, { flatShading: false }), tooth = mat(0xf1e6c8, { flatShading: false, roughness: 0.4 });
+    const eyeM = mat(0xffcc1f, { flatShading: false, emissive: 0xc98a00, emissiveIntensity: 0.55, roughness: 0.2 }), black = mat(0x0b0f0a, { flatShading: false });
+    // body, legs and a long ridged tail
+    const body = mesh(new THREE.SphereGeometry(0.95, 14, 10), skin); body.scale.set(1.05, 0.62, 1.9); body.position.set(0, -0.3, -1.7); g.add(body);
+    const bel = mesh(new THREE.SphereGeometry(0.9, 14, 10), belly); bel.scale.set(0.95, 0.45, 1.75); bel.position.set(0, -0.48, -1.65); g.add(bel);
+    for (const [x, z] of [[-0.85, -0.9], [0.85, -0.9], [-0.8, -2.4], [0.8, -2.4]]) {
+      const leg = mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.55, 7), skin, x, -0.6, z); leg.rotation.z = x > 0 ? -0.7 : 0.7; g.add(leg);
+      for (let c = -1; c <= 1; c++) { const cl = mesh(new THREE.ConeGeometry(0.04, 0.16, 4), tooth, x * 1.25, -0.82, z + c * 0.09 + 0.1); cl.rotation.x = Math.PI / 2; g.add(cl); }
     }
-    for (let i = 0; i < 7; i++) for (const sx of [-1, 1]) { const tooth = mesh(new THREE.ConeGeometry(0.06, 0.2, 5), white, sx * (0.5 - i * 0.02), -0.12, 0.35 + i * 0.25); tooth.rotation.x = Math.PI; upper.add(tooth); }
-    const lower = new THREE.Group(); lower.position.set(0, -0.05, -0.55); g.add(lower);
-    const jaw = mesh(new THREE.SphereGeometry(0.58, 16, 12), green); jaw.scale.set(0.95, 0.32, 1.7); jaw.position.set(0, -0.12, 0.92); lower.add(jaw);
-    const tongue = mesh(new THREE.SphereGeometry(0.45, 14, 10), pink); tongue.scale.set(0.8, 0.15, 1.4); tongue.position.set(0, 0.02, 0.85); lower.add(tongue);
-    for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) lower.add(mesh(new THREE.ConeGeometry(0.055, 0.18, 5), white, sx * (0.47 - i * 0.02), 0.1, 0.45 + i * 0.26));
+    for (let i = 0; i < 7; i++) for (const sx of [-0.3, 0, 0.3]) {   // three rows of bony ridges down the back
+      const h = sx === 0 ? 0.34 : 0.24;
+      const sc = mesh(new THREE.ConeGeometry(0.12, h, 4), ridge); sc.position.set(sx, 0.28 - i * 0.03 + (sx === 0 ? 0.04 : 0), -0.75 - i * 0.42); g.add(sc);
+    }
+    const tail = [];
+    let tz = -3.3;
+    for (let i = 0; i < 5; i++) {
+      const seg = new THREE.Group(); seg.position.set(0, -0.3, tz);
+      const r = 0.48 - i * 0.08;
+      const sm = mesh(new THREE.SphereGeometry(r, 10, 8), skin); sm.scale.set(1, 0.6, 1.7); seg.add(sm);
+      const fin = mesh(new THREE.ConeGeometry(0.1, 0.3 - i * 0.03, 4), ridge, 0, r * 0.55, 0); seg.add(fin);
+      g.add(seg); tail.push(seg); tz -= 0.62 - i * 0.06;
+    }
+    // head: a long upper jaw and a lower jaw, both hinged at the back of the head
+    const upper = new THREE.Group(); upper.position.set(0, 0.02, -0.6); g.add(upper);
+    const skull = mesh(new THREE.SphereGeometry(0.62, 14, 10), skin); skull.scale.set(1.05, 0.5, 1.0); skull.position.set(0, 0.12, 0.25); upper.add(skull);
+    const snout = mesh(new THREE.BoxGeometry(0.82, 0.3, 2.1), skin); snout.position.set(0, 0.08, 1.35); snout.scale.set(1, 1, 1); upper.add(snout);
+    const tip = mesh(new THREE.SphereGeometry(0.43, 12, 8), skin); tip.scale.set(1, 0.42, 0.7); tip.position.set(0, 0.1, 2.35); upper.add(tip);
+    const roof = mesh(new THREE.BoxGeometry(0.7, 0.05, 2.0), mouth); roof.position.set(0, -0.08, 1.35); upper.add(roof);
+    for (const sx of [-1, 1]) {
+      upper.add(mesh(new THREE.SphereGeometry(0.25, 12, 10), skin, sx * 0.34, 0.42, 0.25));        // eye socket
+      const eye = mesh(new THREE.SphereGeometry(0.17, 14, 12), eyeM, sx * 0.36, 0.5, 0.38); upper.add(eye);
+      const slit = mesh(new THREE.BoxGeometry(0.035, 0.2, 0.05), black, sx * 0.36, 0.5, 0.54); upper.add(slit);   // narrow slit pupil
+      const brow = mesh(new THREE.BoxGeometry(0.36, 0.08, 0.22), ridge, sx * 0.33, 0.68, 0.36); brow.rotation.z = sx * 0.45; brow.rotation.x = -0.2; upper.add(brow);   // angry brow
+      upper.add(mesh(new THREE.SphereGeometry(0.06, 6, 5), black, sx * 0.14, 0.3, 2.55));              // nostril
+      for (let i = 0; i < 9; i++) { const t2 = mesh(new THREE.ConeGeometry(0.05, 0.24 + (i % 3 === 0 ? 0.08 : 0), 4), tooth, sx * (0.38 - i * 0.012), -0.18, 0.55 + i * 0.22); t2.rotation.x = Math.PI; upper.add(t2); }
+    }
+    const lower = new THREE.Group(); lower.position.set(0, -0.06, -0.6); g.add(lower);
+    const jaw = mesh(new THREE.BoxGeometry(0.76, 0.22, 2.0), skin); jaw.position.set(0, -0.1, 1.3); lower.add(jaw);
+    const chin = mesh(new THREE.SphereGeometry(0.38, 10, 8), skin); chin.scale.set(1, 0.35, 0.6); chin.position.set(0, -0.1, 2.25); lower.add(chin);
+    const inside = mesh(new THREE.BoxGeometry(0.62, 0.04, 1.85), mouth); inside.position.set(0, 0.02, 1.3); lower.add(inside);
+    for (let i = 0; i < 8; i++) for (const sx of [-1, 1]) lower.add(mesh(new THREE.ConeGeometry(0.045, 0.2 + (i % 2) * 0.06, 4), tooth, sx * (0.35 - i * 0.012), 0.12, 0.6 + i * 0.22));
     bake(upper); bake(lower);
     upper.userData.dyn = lower.userData.dyn = true; tail.forEach(t => { t.userData.dyn = true; });
     bake(g);
     g.userData = { upper, lower, tail };
-    g.scale.setScalar(0.95);
+    g.scale.setScalar(0.9);
     return g;
   }
 
@@ -825,7 +816,7 @@
     if (!renderer) return;
     renderer.setPixelRatio(quality.ratio);
     resize();
-    [mapScene, runScene].forEach(sc => { if (sc && sc.userData.sun) sc.userData.sun.castShadow = quality.shadows; });
+    [mapScene, runScene, wardScene].forEach(sc => { if (sc && sc.userData.sun) sc.userData.sun.castShadow = quality.shadows; });
     renderer.shadowMap.needsUpdate = true;
     perf.settle = 1.5;            // ignore the frames right after a change
     graphicsLabel();
@@ -947,6 +938,8 @@
       islandMeshes.forEach((g, i) => { const f = g.userData.flag; if (f && !reduce) f.rotation.y = Math.sin(time * 3 + i) * 0.25; });
       mapScene.children.forEach(c => { if (c.userData.cloud) { const a = Math.atan2(c.position.z, c.position.x) + c.userData.cloud * dt; const r = Math.hypot(c.position.x, c.position.z); c.position.x = Math.cos(a) * r; c.position.z = Math.sin(a) * r; } });
       placeTags();
+    } else if (wardScene && activeScene === wardScene) {
+      wardrobeFrame(dt, time);
     } else if (activeScene === runScene && explorer) {
       const ease = 1 - Math.pow(0.94, dt * 60);              // same feel at any frame rate
       camPos.lerp(_want.set(explorer.position.x * 0.4, explorer.position.y + 5.4, explorer.position.z + 7.8), ease);
@@ -1023,7 +1016,7 @@
   function showMap() {
     $('journey').classList.remove('hidden');
     $('mapBtn').classList.add('hidden');
-    ['qcard', 'answers', 'feedback', 'result', 'intro'].forEach(id => $(id).classList.add('hidden'));
+    ['qcard', 'answers', 'feedback', 'result', 'intro', 'bonus', 'review'].forEach(id => $(id).classList.add('hidden'));
     if (has3D) { activeScene = mapScene; buildTags(); }
     refreshAll();
   }
@@ -1034,6 +1027,12 @@
 
   // ---------------- a game on one island ----------------
   let run = null, pending = null;
+  const LIVES = 3, CP_EVERY = 5;
+  function livesUI() {
+    const box = $('qlives'); box.innerHTML = '';
+    for (let i = 0; i < LIVES; i++) { const h = document.createElement('span'); h.className = 'heart' + (i < run.lives ? '' : ' gone'); h.textContent = '♥'; box.appendChild(h); }
+    box.setAttribute('aria-label', `${run.lives} of ${LIVES} lives left`);
+  }
   const TIER_NAME = ['', 'Easy', 'Medium', 'Hard'];
   // a quick wave washes over the screen while the next place is built, so the switch never looks jumpy
   let wiping = false;
@@ -1061,12 +1060,23 @@
     const x = document.createElement('button'); x.type = 'button'; x.textContent = 'OK'; x.className = 'next'; x.addEventListener('click', () => d.remove());
     d.appendChild(x); document.body.appendChild(d); setTimeout(() => d.remove(), 9000);
   }
+  const fmtTime = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  // how hard to start: students who already do well on this topic skip ahead a little, students who find it hard start gentler
+  function startAdj(isl) {
+    const r = rec(); let a = 0, rr = 0;
+    (isl.mixed ? ISL.slice(0, 7).map(x => x.id) : [isl.id]).forEach(id => { const t = (r.topics || {})[id]; if (t) { a += t.a; rr += t.r; } });
+    if (a >= 10) { const p = rr / a; if (p >= 0.85) return 1; if (p < 0.45) return -1; }
+    return 0;
+  }
   function startRunNow(i) {
     if (!sid) return;
     playing(true);
     const isl = ISL[i];
-    const n = isl.mixed ? 15 : 10;
-    run = { i, isl, qs: DEM.buildRun(isl, n), qi: 0, right: 0, streak: 0, best: 0, points: 0, state: 'intro' };
+    const n = B.rules.core(isl.id);
+    const maker = DEM.runMaker(isl, n);
+    run = { i, isl, n, maker, plan: maker.plan, qs: [], qi: 0, right: 0, streak: 0, best: 0, points: 0, state: 'intro',
+      adj: startAdj(isl), upRun: 0, downRun: 0, adjMsg: '', bonus: [], token: null, unsaved: false, t0: 0, tShown: 0,
+      lives: LIVES, cp: 0, lost: [], restarts: 0, standX: [] };
     $('journey').classList.add('hidden'); $('tags').innerHTML = '';
     $('mapBtn').classList.remove('hidden');
     $('result').classList.add('hidden');
@@ -1080,38 +1090,87 @@
     $('introDay').textContent = isl.day;
     $('introName').textContent = isl.name;
     $('introTopic').textContent = isl.topic;
-    $('introCount').textContent = `${n} questions, from easy to hard`;
-    const intro = $('intro');
+    const L = B.rules.medalLimits(isl.id);
+    $('introCount').textContent = `${n} questions · a checkpoint every ${CP_EVERY} · ${LIVES} lives · then a bonus round`;
+    $('introMedals').innerHTML = '';
+    [['gold', 'Gold'], ['silver', 'Silver'], ['bronze', 'Bronze']].forEach(([k, name]) => {
+      const sp = document.createElement('span'); sp.className = 'medal ' + k; sp.textContent = `${name} under ${fmtTime(L[k])}`; $('introMedals').appendChild(sp);
+    });
+    $('introErr').textContent = '';
+    const intro = $('intro'), goBtn = $('introGo');
     intro.classList.remove('hidden', 'out');
+    goBtn.disabled = false; goBtn.textContent = "Let's go!";
     sfx('pop');
-    const go = () => { if (!run || run.state !== 'intro') return; intro.classList.add('out'); setTimeout(() => intro.classList.add('hidden'), 350); ask(); };
-    $('introGo').onclick = go;
-    $('introGo').focus({ preventScroll: true });
-    setTimeout(go, reduce ? 1200 : 2600);
+    const begin = () => {
+      intro.classList.add('out'); setTimeout(() => intro.classList.add('hidden'), 350);
+      run.t0 = performance.now(); run.state = 'ask';
+      startClock(); ask();
+    };
+    goBtn.onclick = async () => {
+      if (!run || run.state !== 'intro') return;
+      const myRun = run;
+      if (run.unsaved || B.mode !== 'supabase') { begin(); return; }
+      goBtn.disabled = true; goBtn.textContent = 'Getting ready…';
+      try { run.token = await B.startRun(isl.id); if (run !== myRun) return; begin(); }
+      catch (e) {
+        if (run !== myRun) return;
+        $('introErr').textContent = e.message;
+        goBtn.disabled = false; goBtn.textContent = 'Play anyway (not saved)';
+        run.unsaved = true;
+      }
+    };
+    goBtn.focus({ preventScroll: true });
+  }
+
+  // the stopwatch for the whole island, and the countdown in the bonus round
+  let clockTimer = null;
+  function startClock() { stopClock(); clockTimer = setInterval(tickClock, 250); tickClock(); }
+  function stopClock() { if (clockTimer) clearInterval(clockTimer); clockTimer = null; }
+  function tickClock() {
+    if (!run || !run.t0) return;
+    const el = $('qclock');
+    if (run.state === 'bonus' || run.state === 'bonusDone') {
+      const left = Math.max(0, (run.bonusEnd - performance.now()) / 1000);
+      el.textContent = `Bonus ${Math.ceil(left)}s`; el.className = 'clock bonus' + (left < 10 ? ' hurry' : '');
+      if (left <= 0 && run.state === 'bonus') endBonus();
+      return;
+    }
+    const s = (performance.now() - run.t0) / 1000, L = B.rules.medalLimits(run.isl.id);
+    const m = s <= L.gold ? 'gold' : s <= L.silver ? 'silver' : s <= L.bronze ? 'bronze' : 'none';
+    el.textContent = fmtTime(s); el.className = 'clock ' + m;
+    el.title = m === 'none' ? 'No speed medal this time, but keep going!' : `On track for ${m} (under ${fmtTime(L[m])})`;
   }
 
   function dots() {
     const box = $('dots'); box.innerHTML = '';
-    run.qs.forEach((q, i) => {
-      const d = document.createElement('span');
-      d.className = 'qd t' + q.tier + (i < run.qi ? (q.correct ? ' ok' : ' no') : i === run.qi ? ' now' : '');
+    for (let i = 0; i < run.n; i++) {
+      const q = run.qs[i], d = document.createElement('span');
+      d.className = 'qd t' + (q ? q.tier : run.plan[i]) + (i < run.qi ? (q.correct ? ' ok' : ' no') : i === run.qi ? ' now' : '') + ((i + 1) % CP_EVERY === 0 && i + 1 < run.n ? ' cp' : '');
       box.appendChild(d);
-    });
+    }
   }
 
   function ask() {
+    // adaptive: the planned level, moved up or down by how this student is doing (never below Easy)
+    if (!run.qs[run.qi]) run.qs[run.qi] = run.maker.next(Math.max(1, Math.min(3, run.plan[run.qi] + run.adj)));
     const q = run.qs[run.qi];
-    run.state = 'ask';
-    $('qnum').textContent = `Question ${run.qi + 1} of ${run.qs.length}`;
+    run.state = 'ask'; run.tShown = performance.now();
+    $('qcard').classList.remove('bonus');
+    $('qnum').textContent = `Question ${run.qi + 1} of ${run.n}`;
     $('qisle').textContent = run.isl.name;
     const chip = $('qtier'); chip.textContent = TIER_NAME[q.tier]; chip.className = 'chip t' + q.tier;
     $('qstreak').textContent = run.streak >= 2 ? `${run.streak} in a row!` : '';
     $('qtext').textContent = q.q;
-    const firstOfTier = run.qi > 0 && run.qs[run.qi - 1].tier < q.tier;
-    $('guideText').textContent = run.qi === 0 ? 'Aloha! I’m Bill the hornbill, your guide. Stuck? Tap Hint and I’ll help.'
-      : firstOfTier ? (q.tier === 2 ? 'Nice work! The questions get a bit harder now.' : 'Last part: the hardest questions. Take your time.')
+    const prevQ = run.qs[run.qi - 1];
+    const firstOfTier = run.qi > 0 && prevQ.tier < q.tier;
+    $('guideText').textContent = run.qi === 0 ? (run.adj > 0 ? 'Aloha! You know this topic well, so we start a little harder. Stuck? Tap Hint.' : 'Aloha! I’m Bill the hornbill, your guide. Stuck? Tap Hint and I’ll help.')
+      : run.adjMsg === 'up' ? 'Three right in a row! Here is a harder one.'
+      : run.adjMsg === 'down' ? 'Let’s try one a little easier. You can do it.'
+      : firstOfTier ? (q.tier === 2 ? 'Nice work! The questions get a bit harder now.' : 'The hardest questions now. Take your time.')
       : pick(GUIDE_LINES);
+    run.adjMsg = '';
     $('hintBtn').disabled = false;
+    livesUI();
     dots();
     const card = $('qcard'); card.classList.remove('hidden', 'enter'); void card.offsetWidth; card.classList.add('enter');
     const box = $('answers');
@@ -1125,12 +1184,12 @@
       const key = document.createElement('span'); key.className = 'k'; key.textContent = LETTERS[k];
       const tx = document.createElement('span'); tx.textContent = o.t;
       b.append(key, tx);
-      b.addEventListener('click', () => answer(k));
+      b.addEventListener('click', () => (run.state === 'bonus' ? answerBonus(k) : answer(k)));
       box.appendChild(b);
     });
     box.classList.remove('hidden');
     $('feedback').classList.add('hidden');
-    if (has3D) makeStones(run.qi);
+    if (has3D && run.state === 'ask') makeStones(run.qi);
   }
 
   function answer(k) {
@@ -1139,16 +1198,23 @@
     const q = run.qs[run.qi];
     const o = q.opts[k];
     const rightK = q.opts.findIndex(x => x.ok);
-    q.picked = k; q.correct = !!o.ok;
+    q.picked = k; q.correct = !!o.ok; q.ms = Math.round(performance.now() - run.tShown);
+    // adaptive: three right in a row → a level harder, two wrong in a row → a level easier
+    if (o.ok) { run.downRun = 0; if (++run.upRun >= 3 && run.adj < 1) { run.adj++; run.upRun = 0; run.adjMsg = 'up'; } }
+    else { run.upRun = 0; if (++run.downRun >= 2 && run.adj > -1) { run.adj--; run.downRun = 0; run.adjMsg = 'down'; } }
     sfx('jump');
     let gained = 0;
     if (o.ok) { run.right++; run.streak++; run.best = Math.max(run.best, run.streak); gained = q.hinted ? 5 : 10 + Math.min(10, 2 * (run.streak - 1)); run.points += gained; }
-    else run.streak = 0;
+    else { run.streak = 0; run.lives--; livesUI(); }
+    q.gained = gained;
+    const out = !o.ok && run.lives <= 0;
+    run.outOfLives = out;
     [...$('answers').children].forEach((b, j) => { b.disabled = true; if (j === rightK) b.classList.add('right'); else if (j === k) b.classList.add('wrong'); });
     const showFb = () => { feedback(q, o); };
-    if (!has3D) { sfx(o.ok ? 'right' : 'wrong'); if (o.ok) hudPop('+' + gained, 'good'); showFb(); return; }
+    if (!has3D) { sfx(o.ok ? 'right' : 'wrong'); if (o.ok) hudPop('+' + gained, 'good'); else hudPop(out ? 'Out of lives!' : '−1 life', 'bad'); showFb(); return; }
     const st = stonesNow[k];
     const dest = new THREE.Vector3(st.position.x, 0.4, st.position.z);
+    run.standX[run.qi] = o.ok ? st.position.x : stonesNow[rightK].position.x;
     jumpTo(dest, 0.65, () => {
       explorer.userData.baseY = 0.4;
       if (o.ok) {
@@ -1161,84 +1227,96 @@
         stonesNow.forEach((s, j) => { if (j !== k) { const y0 = s.position.y; tween(0.7, t => { s.position.y = y0 - 2.5 * t; }, () => dropObj(s)); } });
         st.children[1].material.emissiveIntensity = 0.8;
         showFb();
-      } else crocScene(st, dest, stonesNow, k, rightK, showFb);
+      } else { hudPop(out ? 'Out of lives!' : '−1 life', 'bad'); crocScene(st, dest, stonesNow, k, rightK, showFb, out); }
     });
   }
 
-  // the wrong-answer scene: the stone sinks, a croc sneaks up and snaps, and the hero is spat out onto the right stone
-  function crocScene(st, dest, stones, k, rightK, done) {
-    const y0 = st.position.y, good = stones[rightK], body = explorer.userData.body;
-    tween(0.22, t => { st.rotation.z = Math.sin(t * Math.PI * 6) * 0.08; });                // wobble
-    setTimeout(() => {
-      tween(0.45, t => {
-        st.position.y = y0 - 2.4 * t;
-        explorer.position.y = 0.4 - 1.5 * t;
-        explorer.userData.arms.forEach(([a, sx], i) => { a.rotation.z = sx * (1.6 + Math.sin(t * 40 + i) * 0.6); });    // flailing
-      }, () => {
-        sfx('splash');
-        emit(runScene, 'splash', new THREE.Vector3(dest.x, 0.2, dest.z));
-        ripple(runScene, dest, 1.2);
-        dropObj(st);
-        explorer.visible = false;
+  // the wrong-answer scene, as one smooth timeline: the stone sinks, a croc glides in with only its eyes
+  // above the water, lunges, snaps and rolls under; then the hero bursts out onto the right stone
+  // (or, with no lives left, is carried back to the last checkpoint by the caller)
+  const seg = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+  const easeIn = t => t * t * t;
+  const smooth = t => t * t * (3 - 2 * t);
+  function crocScene(st, dest, stones, k, rightK, done, outOfLives) {
+    const good = stones[rightK], body = explorer.userData.body;
+    const y0 = st.position.y;
+    // the other wrong stone leaves at once, so nothing crowds the croc
+    stones.forEach((s2, j) => { if (j !== rightK && j !== k) { const yy = s2.position.y; tween(0.5, t => { s2.position.y = yy - 2.6 * t; }, () => dropObj(s2)); } });
+    const croc = buildCroc();
+    croc.visible = false;
+    runScene.add(croc);
+    const { upper, lower, tail } = croc.userData;
+    const from = new THREE.Vector3(dest.x, -0.55, dest.z - 5.5), mid = new THREE.Vector3(dest.x, -0.55, dest.z - 1.6);
+    const fired = {};
+    const once = (key, fn) => { if (!fired[key]) { fired[key] = true; fn(); } };
+    const T = reduce ? 1.4 : 3.1;
+    tween(T, kk => {
+      const t = kk * 3.1;
+      // 0.00–0.25 the stone wobbles
+      if (t < 0.25) st.rotation.z = Math.sin(seg(t, 0, 0.25) * Math.PI * 6) * 0.09;
+      // 0.25–0.70 stone and hero sink, arms flailing
+      const sink = easeIn(seg(t, 0.25, 0.7));
+      if (t >= 0.25 && st.parent) { st.position.y = y0 - 2.4 * sink; st.rotation.z = 0; }
+      if (t >= 0.25 && t < 0.7) { explorer.position.y = 0.4 - 1.5 * sink; explorer.userData.arms.forEach(([a, sx], i) => { a.rotation.z = sx * (1.6 + Math.sin(t * 40 + i) * 0.6); }); }
+      if (t >= 0.7) once('splash', () => {
+        sfx('splash'); emit(runScene, 'splash', new THREE.Vector3(dest.x, 0.2, dest.z)); ripple(runScene, dest, 1.2);
+        explorer.visible = false; dropObj(st);
         emit(runScene, 'bubbles', new THREE.Vector3(dest.x, -0.2, dest.z));
-        // the croc's eyes glide in just above the water
-        const croc = buildCroc();
-        const side = dest.x <= 0 ? 1 : -1;
-        croc.position.set(dest.x + side * 3.5, -0.85, dest.z - 1.5);
-        croc.rotation.y = -side * 0.9;
-        runScene.add(croc);
-        const { upper, lower, tail } = croc.userData;
-        const start = croc.position.clone();
-        tween(0.75, t => {
-          croc.position.lerpVectors(start, new THREE.Vector3(dest.x, -0.85, dest.z - 0.4), easeOut(t));
-          tail.forEach((s, i) => { s.rotation.y = Math.sin(t * 14 + i) * 0.35; });
-          if (Math.random() < 0.15) ripple(runScene, croc.position, 0.3);
-        }, () => {
-          // LUNGE
-          emit(runScene, 'splash', new THREE.Vector3(dest.x, 0.1, dest.z), 1.4);
-          sfx('splash');
-          tween(0.28, t => {
-            croc.position.y = -0.85 + 1.9 * easeOutBack(t);
-            croc.rotation.x = -0.75 * t; croc.rotation.y = -side * 0.9 * (1 - t);
-            upper.rotation.x = -1.05 * t; lower.rotation.x = 0.45 * t;
-          }, () => {
-            // SNAP
-            tween(0.09, t => { upper.rotation.x = -1.05 * (1 - t); lower.rotation.x = 0.45 * (1 - t); }, () => {
-              sfx('chomp');
-              shake = 0.55;
-              popText(runScene, 'CHOMP!', new THREE.Vector3(dest.x, 3.2, dest.z), '#ffffff', '#e2412f', 1.25, 1.1);
-              // shake the head, then flop back into the water
-              tween(0.45, t => { croc.rotation.z = Math.sin(t * Math.PI * 5) * 0.3 * (1 - t); }, () => {
-                tween(0.4, t => { croc.position.y = 1.05 - 2.6 * t; croc.rotation.x = -0.75 + 1.4 * t; }, () => {
-                  emit(runScene, 'splash', new THREE.Vector3(dest.x, 0.1, dest.z + 0.6), 1.2);
-                  ripple(runScene, dest, 1.5);
-                  dropObj(croc);
-                });
-                // the hero shoots out of the water, spinning, onto the right stone
-                setTimeout(() => {
-                  explorer.visible = true;
-                  explorer.position.set(dest.x, -0.6, dest.z);
-                  body.scale.set(1, 1, 1);
-                  good.children[1].material.emissiveIntensity = 0.85;
-                  sfx('pop');
-                  emit(runScene, 'splash', new THREE.Vector3(dest.x, 0.2, dest.z), 0.6);
-                  const spin0 = explorer.rotation.y;
-                  jumpTo(new THREE.Vector3(good.position.x, 0.4, good.position.z), 0.85, () => {
-                    explorer.rotation.y = 0;
-                    explorer.userData.baseY = 0.4;
-                    dizzy(explorer);
-                    sfx('wrong');
-                    stones.forEach((s2, j) => { if (j !== rightK && j !== k) { const yy = s2.position.y; tween(0.6, t => { s2.position.y = yy - 2.5 * t; }, () => dropObj(s2)); } });
-                    done();
-                  });
-                  tween(0.85, t => { explorer.rotation.y = spin0 + t * Math.PI * 4; });
-                }, 350);
-              });
-            });
-          });
-        });
+        croc.visible = true; croc.position.copy(from);
+        sfx('growl');
       });
-    }, reduce ? 0 : 220);
+      // 0.70–1.70 the croc glides in from behind; only its eyes and ridges show above the water
+      if (t >= 0.7 && t < 1.7) {
+        const g2 = smooth(seg(t, 0.7, 1.7));
+        croc.position.lerpVectors(from, mid, g2);
+        tail.forEach((s2, i) => { s2.rotation.y = Math.sin(t * 9 + i * 0.8) * 0.4; });
+        if (Math.floor(t * 6) !== fired.rip) { fired.rip = Math.floor(t * 6); ripple(runScene, croc.position.clone().add(new THREE.Vector3(0, 0, 0.9)), 0.35); }
+        shake = Math.max(shake, 0.04);
+      }
+      // 1.70–2.00 lunge: up and forward, jaws wide
+      if (t >= 1.7) once('lunge', () => { emit(runScene, 'splash', new THREE.Vector3(dest.x, 0.1, dest.z - 0.4), 1.5); sfx('splash'); });
+      if (t >= 1.7 && t < 2.0) {
+        const l = seg(t, 1.7, 2.0), up = easeOutBack(l);
+        croc.position.set(dest.x, -0.55 + 1.6 * up, mid.z + 0.9 * l);
+        croc.rotation.x = -0.7 * l;
+        upper.rotation.x = -1.15 * smooth(l); lower.rotation.x = 0.6 * smooth(l);
+      }
+      // 2.00–2.10 SNAP
+      if (t >= 2.0 && t < 2.1) { const c2 = seg(t, 2.0, 2.1); upper.rotation.x = -1.15 * (1 - c2); lower.rotation.x = 0.6 * (1 - c2); }
+      if (t >= 2.0) once('snap', () => {
+        sfx('chomp'); shake = 0.6;
+        popText(runScene, 'CHOMP!', new THREE.Vector3(dest.x, 3.4, dest.z), '#ffffff', '#8a1020', 1.25, 1.1);
+      });
+      // 2.10–2.90 the croc rolls and sinks back under
+      if (t >= 2.1) {
+        const r = smooth(seg(t, 2.1, 2.9));
+        upper.rotation.x = 0; lower.rotation.x = 0;
+        croc.rotation.z = r * Math.PI * 2;
+        croc.rotation.x = -0.7 * (1 - r);
+        croc.position.y = 1.05 - 3.4 * r;
+        tail.forEach((s2, i) => { s2.rotation.y = Math.sin(t * 14 + i) * 0.5 * (1 - r); });
+      }
+      if (t >= 2.3) once('roll', () => { emit(runScene, 'splash', new THREE.Vector3(dest.x, 0.1, dest.z + 0.4), 1.2); ripple(runScene, dest, 1.6); });
+    }, () => {
+      dropObj(croc);
+      if (outOfLives) { done(); return; }
+      // the hero shoots out of the water, spinning, onto the right stone
+      explorer.visible = true;
+      explorer.position.set(dest.x, -0.6, dest.z);
+      body.scale.set(1, 1, 1);
+      good.children[1].material.emissiveIntensity = 0.85;
+      sfx('pop');
+      emit(runScene, 'splash', new THREE.Vector3(dest.x, 0.2, dest.z), 0.6);
+      const spin0 = explorer.rotation.y;
+      tween(0.85, t => { explorer.rotation.y = spin0 + t * Math.PI * 4; });
+      jumpTo(new THREE.Vector3(good.position.x, 0.4, good.position.z), 0.85, () => {
+        explorer.rotation.y = 0;
+        explorer.userData.baseY = 0.4;
+        dizzy(explorer);
+        sfx('wrong');
+        done();
+      });
+    });
   }
 
   function feedback(q, o) {
@@ -1247,13 +1325,14 @@
     const fb = $('feedback');
     fb.className = 'card ' + (o.ok ? 'good' : 'bad');
     const right = q.opts.find(x => x.ok).t;
-    $('fbhead').textContent = o.ok ? pick(['Correct!', 'Nice jump!', 'Well done!', 'Spot on!', 'Shell collected!']) : 'Chomp! Not quite.';
+    $('fbhead').textContent = o.ok ? pick(['Correct!', 'Nice jump!', 'Well done!', 'Spot on!', 'Shell collected!']) : run.outOfLives ? 'Out of lives!' : 'Chomp! Not quite.';
     $('fbwhy').textContent = o.ok ? `The answer is ${right}.${q.hinted ? ' You used a hint, so this one earns 5 points.' : ''} Here is the method:` : `${o.why} The answer is ${right}.`;
     const ol = $('fbsteps'); ol.innerHTML = '';
     q.steps.forEach(s => { const li = document.createElement('li'); li.textContent = s; ol.appendChild(li); });
     $('answers').classList.add('hidden');
     fb.classList.remove('hidden');
-    $('nextBtn').textContent = run.qi + 1 < run.qs.length ? 'Next' : 'Finish';
+    $('nextBtn').textContent = run.outOfLives ? (run.cp ? `Back to checkpoint ${run.cp / CP_EVERY}` : 'Start again') : run.qi + 1 < run.n ? 'Next' : 'Bonus round';
+    $('fbnote').textContent = run.outOfLives ? `You used all ${LIVES} lives, so you go back to ${run.cp ? 'question ' + (run.cp + 1) : 'the start'} with new questions. Read the method above first.` : '';
     $('nextBtn').focus({ preventScroll: true });
     $('qstreak').textContent = run.streak >= 2 ? `${run.streak} in a row!` : '';
   }
@@ -1271,77 +1350,278 @@
 
   function next() {
     if (!run || run.state !== 'feedback') return;
+    if (run.outOfLives) { backToCheckpoint(); return; }
     run.qi++;
-    if (run.qi < run.qs.length) { ask(); return; }
-    finish();
+    if (run.qi < run.n && run.qi % CP_EVERY === 0) checkpoint();
+    if (run.qi < run.n) { ask(); return; }
+    bonusIntro();
+  }
+  function checkpoint() {
+    run.cp = run.qi; run.lives = LIVES;
+    sfx('checkpoint'); hudPop(`Checkpoint ${run.cp / CP_EVERY}! Lives refilled`, 'good');
+    if (has3D && explorer) {   // a flag on the stone the hero stands on
+      const z = -run.qi * ROW, x = run.standX[run.qi - 1] || 0;
+      const f = new THREE.Group();
+      f.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 6), mat(0x3b3b3b), 0, 0.9, 0));
+      const cloth = mesh(new THREE.BoxGeometry(0.8, 0.5, 0.04), mat(0x2fbf4a, { emissive: 0x1f7a30, emissiveIntensity: 0.4 }), 0.42, 1.5, 0);
+      f.add(cloth); f.position.set(x + 0.75, 0.4, z + 0.3); f.userData.qi = run.qi - 1; f.userData.dyn = true;
+      runScene.add(f);
+      tween(0.5, t => { f.scale.setScalar(easeOutBack(t)); });
+      emit(runScene, 'sparkle', new THREE.Vector3(x, 1.5, z));
+    }
+  }
+  // all lives gone: this part's answers are kept for the lecturer's records, and the part starts again with new questions
+  function backToCheckpoint() {
+    for (let i = run.cp; i <= run.qi; i++) { const q = run.qs[i]; if (q) { run.lost.push(q); if (q.correct) run.right--; run.points -= q.gained || 0; } }
+    run.qs.length = run.cp;
+    run.qi = run.cp; run.lives = LIVES; run.streak = 0; run.outOfLives = false; run.restarts++;
+    sfx('lose');
+    $('feedback').classList.add('hidden');
+    const go = () => {
+      if (has3D && explorer) {
+        runScene.children.slice().forEach(c => { if (c.userData.qi !== undefined && c.userData.qi >= run.cp) dropObj(c); });
+        const z = run.cp ? -run.cp * ROW : 0.5, x = run.cp ? (run.standX[run.cp - 1] || 0) : 0;
+        explorer.visible = true; explorer.rotation.set(0, 0, 0); explorer.userData.body.scale.set(1, 1, 1);
+        explorer.position.set(x, run.cp ? 0.4 : 0.48, z); explorer.userData.baseY = run.cp ? 0.4 : 0.5;
+        camPos.set(x * 0.4, 6, z + 8); camTarget.set(0, 0.6, z - 5);
+        emit(runScene, 'sparkle', new THREE.Vector3(x, 1.4, z));
+      }
+      ask();
+    };
+    if (has3D) wipe(go); else go();
   }
   $('nextBtn').addEventListener('click', next);
 
+  // ---------------- bonus round: three quick questions against the clock ----------------
+  function bonusIntro() {
+    run.state = 'bonusIntro';
+    ['qcard', 'answers', 'feedback'].forEach(id => $(id).classList.add('hidden'));
+    $('bonus').classList.remove('hidden');
+    $('bonusGo').focus({ preventScroll: true });
+    sfx('pop');
+  }
+  $('bonusGo').addEventListener('click', () => {
+    if (!run || run.state !== 'bonusIntro') return;
+    $('bonus').classList.add('hidden');
+    run.bonusEnd = performance.now() + B.rules.bonusSeconds * 1000;
+    run.state = 'bonus';
+    askBonus();
+  });
+  $('bonusSkip').addEventListener('click', () => { if (run && run.state === 'bonusIntro') { $('bonus').classList.add('hidden'); finish(); } });
+  function askBonus() {
+    if (!run || run.state !== 'bonus') return;
+    if (run.bonus.length >= B.rules.bonusCount || performance.now() >= run.bonusEnd) { endBonus(); return; }
+    const q = run.maker.next(Math.max(1, Math.min(3, 2 + run.adj)));
+    q.bonus = true; run.bonus.push(q);
+    run.tShown = performance.now();
+    $('qcard').classList.add('bonus');
+    $('qnum').textContent = `Bonus ${run.bonus.length} of ${B.rules.bonusCount}`;
+    const chip = $('qtier'); chip.textContent = '+15 each'; chip.className = 'chip bonus';
+    $('qstreak').textContent = '';
+    $('qtext').textContent = q.q;
+    $('guideText').textContent = run.bonus.length === 1 ? 'Quick! Answer as many as you can before the timer runs out.' : pick(['Keep going!', 'Fast but careful!', 'Nearly there!']);
+    $('hintBtn').disabled = true;
+    const card = $('qcard'); card.classList.remove('hidden', 'enter'); void card.offsetWidth; card.classList.add('enter');
+    const box = $('answers'); box.style.setProperty('--n', q.opts.length); box.innerHTML = '';
+    q.opts.forEach((o, k) => {
+      const b = document.createElement('button'); b.className = 'opt';
+      b.style.setProperty('--oc', OPT_COL[k]); b.style.setProperty('--od', ['#c4462c', '#c98a00', '#6f3fb0'][k]);
+      const key = document.createElement('span'); key.className = 'k'; key.textContent = LETTERS[k];
+      const tx = document.createElement('span'); tx.textContent = o.t;
+      b.append(key, tx); b.addEventListener('click', () => answerBonus(k)); box.appendChild(b);
+    });
+    box.classList.remove('hidden');
+    tickClock();
+  }
+  function answerBonus(k) {
+    if (!run || run.state !== 'bonus') return;
+    const q = run.bonus[run.bonus.length - 1];
+    if (q.picked !== undefined) return;
+    const o = q.opts[k], rightK = q.opts.findIndex(x => x.ok);
+    q.picked = k; q.correct = !!o.ok; q.ms = Math.round(performance.now() - run.tShown); q.answered = true;
+    [...$('answers').children].forEach((b, j) => { b.disabled = true; if (j === rightK) b.classList.add('right'); else if (j === k) b.classList.add('wrong'); });
+    if (o.ok) {
+      sfx('right'); hudPop('+15', 'good');
+      if (has3D && explorer) { emit(runScene, 'sparkle', explorer.position.clone().setY(1.6)); popText(runScene, '+15', explorer.position.clone().setY(3.2), '#ffd23f', '#7a4b00', 0.7, 0.9); }
+      $('guideText').textContent = 'Yes! +15 points.';
+    } else {
+      sfx('wrong');
+      if (has3D && explorer) { ripple(runScene, explorer.position, 0.8); shake = 0.2; }
+      $('guideText').textContent = `Not this time. The answer was ${q.opts[rightK].t}.`;
+    }
+    setTimeout(askBonus, o.ok ? 700 : 1400);
+  }
+  function endBonus() {
+    if (!run || run.state !== 'bonus') return;
+    run.state = 'bonusDone';
+    run.bonus = run.bonus.filter(q => q.answered);   // a question still open when time ran out doesn't count
+    ['qcard', 'answers'].forEach(id => $(id).classList.add('hidden'));
+    $('qcard').classList.remove('bonus');
+    finish();
+  }
+
+  // ---------------- end of a game: rewards, saving, unlocks ----------------
+  function answerRows() {
+    const row = (q, extra) => Object.assign({ kind: q.type, topic: DEM.KIND_ISLAND[q.type], tier: q.tier, correct: !!q.correct, hinted: !!q.hinted, ms: q.ms || 0 }, extra);
+    return [...run.qs.map(q => row(q)), ...run.lost.map(q => row(q, { lost: true })), ...run.bonus.map(q => row(q, { bonus: true }))];
+  }
   function finish() {
     run.state = 'done';
+    stopClock();
     playing(false);
-    $('feedback').classList.add('hidden');
-    $('qcard').classList.add('hidden');
-    const n = run.qs.length, stars = B.starsFor(run.right, n);
-    const r = rec();
-    const prev = r.islands[run.isl.id] || { best: 0, stars: 0, plays: 0 };
-    r.islands[run.isl.id] = { best: Math.max(prev.best, run.right), stars: Math.max(prev.stars, stars), plays: (prev.plays || 0) + 1, of: n };
-    r.points = (r.points || 0) + run.points;
-    const usedHints = run.qs.filter(q => q.hinted).length;
-    r.hints = (r.hints || 0) + usedHints;
-    run.qs.forEach(q => {
-      const t = DEM.KIND_ISLAND[q.type];
-      const T = r.topics[t] = r.topics[t] || { a: 0, r: 0 }, K = r.kinds[q.type] = r.kinds[q.type] || { a: 0, r: 0 };
-      T.a++; K.a++; if (q.correct) { T.r++; K.r++; }
-    });
-    r.history.push({ i: run.isl.id, r: run.right, n, h: usedHints, t: Date.now() });
-    r.updated = Date.now();
-    pending = { island: run.isl.id, right: run.right, total: n, points: run.points, hints: usedHints,
-      answers: run.qs.map(q => ({ kind: q.type, topic: DEM.KIND_ISLAND[q.type], tier: q.tier, correct: !!q.correct, hinted: !!q.hinted })) };
-    refreshAll();
-    const show = () => {
-      $('rtitle').textContent = stars === 3 ? 'Island mastered!' : stars > 0 ? 'Island cleared!' : 'Good try!';
-      const rs = $('rstars'); rs.innerHTML = '';
-      for (let i = 0; i < 3; i++) { const s = document.createElement('span'); s.textContent = '★'; s.className = i < stars ? 'on' : 'off'; s.style.animationDelay = (0.25 + i * 0.3) + 's'; rs.appendChild(s); }
-      const need = stars < 3 ? ` Get ${Math.ceil(n * (stars === 0 ? 0.5 : stars === 1 ? 0.7 : 0.9))} or more right for ${stars === 0 ? 'a star' : 'another star'}.` : '';
-      $('rtext').textContent = need.trim();
-      $('rstats').innerHTML = '';
-      [[`${run.right}/${n}`, 'right'], ['+' + run.points, 'points'], [String(run.best), 'best streak'], [String(usedHints), usedHints === 1 ? 'hint used' : 'hints used']].forEach(([v, l], j) => {
-        const d = document.createElement('div'); d.style.animationDelay = (0.9 + j * 0.12) + 's';
-        const b = document.createElement('b'); b.textContent = v; const sm = document.createElement('small'); sm.textContent = l;
-        d.append(b, sm); $('rstats').appendChild(d);
-      });
-      $('rbest').textContent = run.best >= 2 ? `Best streak: ${run.best} in a row` : '';
-      $('result').classList.remove('hidden');
-      $('homeBtn').focus({ preventScroll: true });
-      saveNow();
-    };
-    if (stars > 0) sfx('win');
+    ['feedback', 'qcard', 'answers', 'bonus'].forEach(id => $(id).classList.add('hidden'));
+    $('chestBtn').classList.add('hidden');
+    const seconds = (performance.now() - run.t0) / 1000;
+    const rows = answerRows();
+    const local = B.rules.score(run.isl.id, rows, seconds);
+    run.review = [...run.qs, ...run.lost].filter(q => !q.correct);       // for the review after the game (read only)
+    pending = { token: run.token, rows, local, island: run.isl.id, unsaved: run.unsaved || B.mode !== 'supabase', applied: false };
+    const show = () => { showResult(local, null); saveNow(); };
+    if (local.stars > 0) sfx('win');
     if (has3D) {
       const end = new THREE.Vector3(0, 0.5, runGoal.position.z + 1.5);
+      explorer.visible = true;
       explorer.userData.baseY = 0.5;
       jumpTo(end, 0.9, () => {
-        emit(runScene, 'confetti', new THREE.Vector3(0, 3, end.z - 1), stars > 0 ? 1 : 0.4);
+        emit(runScene, 'confetti', new THREE.Vector3(0, 3, end.z - 1), local.stars > 0 ? 1 : 0.4);
         emit(runScene, 'sparkle', new THREE.Vector3(0, 1.5, end.z));
         setTimeout(show, reduce ? 0 : 900);
       });
     } else show();
   }
+  const MEDAL_NAME = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze' };
+  function showResult(res, unlocked) {
+    const n = res.total, stars = res.stars;
+    $('rtitle').textContent = res.right === n && !run.lost.length ? 'Island mastered!' : stars > 0 ? 'Island cleared!' : 'Good try!';
+    const rs = $('rstars'); rs.innerHTML = '';
+    for (let i = 0; i < 3; i++) { const s = document.createElement('span'); s.textContent = '★'; s.className = i < stars ? 'on' : 'off'; s.style.animationDelay = (0.25 + i * 0.3) + 's'; rs.appendChild(s); }
+    const md = $('rmedal');
+    md.className = 'medal big ' + (res.medal || 'none');
+    md.textContent = res.medal ? `${MEDAL_NAME[res.medal]} medal · ${fmtTime(res.seconds)}` : `Time ${fmtTime(res.seconds)}${stars ? '' : ' · get half right for a speed medal'}`;
+    $('rstats').innerHTML = '';
+    [[`${res.right}/${n}`, 'right'], ['+' + res.points, 'points'], ['+' + res.coins, 'coins'], [`${res.bonus_right}/${B.rules.bonusCount}`, 'bonus']].forEach(([v, l], j) => {
+      const d = document.createElement('div'); d.style.animationDelay = (0.9 + j * 0.12) + 's';
+      const b = document.createElement('b'); b.textContent = v; const sm = document.createElement('small'); sm.textContent = l;
+      d.append(b, sm); $('rstats').appendChild(d);
+    });
+    const need = stars < 3 ? `Get ${Math.ceil(n * (stars === 0 ? 0.5 : stars === 1 ? 0.7 : 0.9))} or more right for ${stars === 0 ? 'a star' : 'another star'}.` : '';
+    const sp = AVATAR.speciesFor(run.isl.id);
+    const master = sp && !(rec().unlocked || []).includes('species:' + sp.id) && !(unlocked || []).length ? ` Get all ${n} right with no lives lost to win ${sp.name}.` : '';
+    $('rtext').textContent = (need + master).trim();
+    $('rbest').textContent = run.restarts ? `Back to a checkpoint ${run.restarts} time${run.restarts > 1 ? 's' : ''}` : run.best >= 3 ? `Best streak: ${run.best} in a row` : '';
+    const box = $('runlock'); box.innerHTML = ''; box.classList.add('hidden');
+    (unlocked || []).forEach(key => {
+      const it = AVATAR.find('species', key.split(':')[1]); if (!it) return;
+      box.classList.remove('hidden');
+      const h = document.createElement('strong'); h.textContent = `New character: ${it.name}!`;
+      const p = document.createElement('span'); p.textContent = 'You got every answer right. Try it on in the wardrobe.';
+      const b = document.createElement('button'); b.className = 'next'; b.type = 'button'; b.textContent = 'Try it on';
+      b.addEventListener('click', () => { $('result').classList.add('hidden'); endRun(true); showMap(); openWardrobe('char', 'species:' + it.id); });
+      box.append(h, p, b);
+      sfx('win');
+    });
+    const wrong = (run.review || []).length;
+    $('reviewBtn').classList.toggle('hidden', !wrong);
+    $('reviewBtn').textContent = `Review my mistakes (${wrong})`;
+    $('result').classList.remove('hidden');
+    (wrong ? $('reviewBtn') : $('homeBtn')).focus({ preventScroll: true });
+  }
+  // put the finished game into this student's record on screen (the database keeps the real one)
+  function applyResult(res) {
+    if (!pending || pending.applied) return;
+    pending.applied = true;
+    const r = rec(), id = pending.island;
+    const prev = r.islands[id] || { best: 0, stars: 0, plays: 0 };
+    const order = ['gold', 'silver', 'bronze'];
+    r.islands[id] = { best: Math.max(prev.best, res.right), stars: Math.max(prev.stars, res.stars), plays: (prev.plays || 0) + 1, of: res.total,
+      medal: res.medal && (!prev.medal || order.indexOf(res.medal) < order.indexOf(prev.medal)) ? res.medal : prev.medal,
+      time: res.stars >= 1 && (!prev.time || res.seconds < prev.time) ? res.seconds : prev.time };
+    r.points = (r.points || 0) + res.points;
+    r.hints = (r.hints || 0) + res.hints;
+    pending.rows.forEach(a => {
+      if (a.bonus) return;
+      const T = r.topics[a.topic] = r.topics[a.topic] || { a: 0, r: 0 }, K = r.kinds[a.kind] = r.kinds[a.kind] || { a: 0, r: 0 };
+      T.a++; K.a++; if (a.correct) { T.r++; K.r++; }
+    });
+    r.history.push({ i: id, r: res.right, n: res.total, h: res.hints, t: Date.now(), m: res.medal, s: res.seconds });
+    r.updated = Date.now();
+    if (typeof res.balance === 'number') r.coins = res.balance; else r.coins = (r.coins || 0) + res.coins;
+    (res.unlocked || []).forEach(k => { if (!r.unlocked.includes(k)) r.unlocked.push(k); });
+    refreshAll();
+  }
   async function saveNow() {
     const note = $('savenote'), retry = $('retryBtn');
     retry.classList.add('hidden');
-    if (B.mode === 'preview' || !pending) { note.textContent = 'Preview mode: this score is not saved.'; pending = null; return; }
+    if (!pending) return;
+    if (pending.unsaved) {
+      // preview, or the game could not be started on the server: rewards stay on this screen only
+      const res = Object.assign({}, pending.local, { unlocked: [] });
+      const sp = AVATAR.speciesFor(pending.island);
+      if (B.mode === 'preview' && sp && res.right === res.total && !run.lost.length && !rec().unlocked.includes('species:' + sp.id)) res.unlocked = ['species:' + sp.id];
+      applyResult(res);
+      if (res.unlocked.length) showResult(res, res.unlocked);
+      note.textContent = B.mode === 'preview' ? 'Preview mode: this score is not saved.' : 'This game was not saved.';
+      if (B.mode === 'preview') offerChest(null, B.rules.chestFor(res.stars));
+      pending = null; return;
+    }
     note.textContent = 'Saving…';
-    try { await B.saveRun(pending); pending = null; note.textContent = 'Saved to your class record.'; }
-    catch (e) { note.textContent = 'Not saved yet: ' + e.message; retry.classList.remove('hidden'); }
+    try {
+      const res = await B.finishRun(pending.token, pending.rows);
+      applyResult(res);
+      if (run && run.state === 'done') showResult(res, res.unlocked);   // the database's numbers are the ones that count
+      if (res.run_id && res.chest) offerChest(res.run_id, res.chest);
+      pending = null;
+      note.textContent = 'Saved to your class record.';
+    } catch (e) { note.textContent = 'Not saved yet: ' + e.message; retry.classList.remove('hidden'); }
   }
   $('retryBtn').addEventListener('click', saveNow);
 
+  // ---------------- review after the game: one wrong answer at a time (changes nothing) ----------------
+  let rv = { list: [], i: 0 };
+  function openReview() {
+    if (!run || !run.review || !run.review.length) return;
+    rv = { list: run.review, i: 0 };
+    $('result').classList.add('hidden');
+    $('review').classList.remove('hidden');
+    drawReview();
+  }
+  function drawReview() {
+    const q = rv.list[rv.i], picked = q.opts[q.picked], right = q.opts.find(x => x.ok);
+    $('rvCount').textContent = `Mistake ${rv.i + 1} of ${rv.list.length}`;
+    $('rvTopic').textContent = DEM.KIND_NAMES[q.type] || '';
+    $('rvQ').textContent = q.q;
+    $('rvMine').textContent = picked ? picked.t : '(no answer)';
+    $('rvRight').textContent = right.t;
+    $('rvWhy').textContent = picked && picked.why ? picked.why : '';
+    const ol = $('rvSteps'); ol.innerHTML = '';
+    q.steps.forEach(s => { const li = document.createElement('li'); li.textContent = s; ol.appendChild(li); });
+    $('rvTip').textContent = DEM.HINTS[q.type] ? 'Remember: ' + DEM.HINTS[q.type] : '';
+    // a fresh worked example of the same kind, hidden until asked for so the screen stays calm
+    if (!q.example) { try { q.example = DEM.make(q.type); } catch (e) { q.example = null; } }
+    const ex = $('rvEx'); ex.classList.add('hidden'); $('rvExBtn').classList.toggle('hidden', !q.example); $('rvExBtn').textContent = 'Show a worked example';
+    if (q.example) {
+      $('rvExQ').textContent = q.example.q;
+      const ol2 = $('rvExSteps'); ol2.innerHTML = '';
+      q.example.steps.forEach(s => { const li = document.createElement('li'); li.textContent = s; ol2.appendChild(li); });
+      $('rvExA').textContent = 'Answer: ' + q.example.ans;
+    }
+    $('rvBack').disabled = rv.i === 0;
+    $('rvNext').textContent = rv.i + 1 < rv.list.length ? 'Next' : 'Done';
+    $('rvNext').focus({ preventScroll: true });
+  }
+  $('rvExBtn').addEventListener('click', () => { const ex = $('rvEx'); const open = ex.classList.toggle('hidden'); $('rvExBtn').textContent = open ? 'Show a worked example' : 'Hide the example'; });
+  $('rvBack').addEventListener('click', () => { if (rv.i > 0) { rv.i--; drawReview(); } });
+  $('rvNext').addEventListener('click', () => { if (rv.i + 1 < rv.list.length) { rv.i++; drawReview(); } else closeReview(); });
+  $('rvClose').addEventListener('click', closeReview);
+  function closeReview() { $('review').classList.add('hidden'); $('result').classList.remove('hidden'); $('homeBtn').focus({ preventScroll: true }); }
+  $('reviewBtn').addEventListener('click', openReview);
+
   function endRun(silent) {
     playing(false);
+    stopClock();
     if (!silent) { wipe(() => { run = null; showMap(); }); return; }
     run = null;
-    { ['qcard', 'answers', 'feedback', 'result', 'intro'].forEach(id => $(id).classList.add('hidden')); if (has3D) activeScene = mapScene; }
+    { ['qcard', 'answers', 'feedback', 'result', 'intro', 'bonus', 'review'].forEach(id => $(id).classList.add('hidden')); if (has3D) activeScene = mapScene; }
   }
   $('homeBtn').addEventListener('click', () => endRun(false));
   $('mapBtn').addEventListener('click', () => endRun(false));
@@ -1350,7 +1630,11 @@
   // keyboard: 1/2/3 or A/B/C to answer, H for a hint, Enter for next
   addEventListener('keydown', e => {
     if (!run || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-    if (run.state === 'ask') {
+    if (run.state === 'bonus') {
+      const k = { '1': 0, '2': 1, '3': 2, a: 0, b: 1, c: 2 }[e.key.toLowerCase()];
+      const q = run.bonus[run.bonus.length - 1];
+      if (k !== undefined && q && k < q.opts.length) { e.preventDefault(); answerBonus(k); }
+    } else if (run.state === 'ask') {
       const k = { '1': 0, '2': 1, '3': 2, a: 0, b: 1, c: 2 }[e.key.toLowerCase()];
       if (k !== undefined && k < run.qs[run.qi].opts.length) { e.preventDefault(); answer(k); }
       else if (e.key.toLowerCase() === 'h') { e.preventDefault(); giveHint(); }
@@ -1368,6 +1652,241 @@
   $('progressBtn').addEventListener('click', openProgress);
   $('closeProgress').addEventListener('click', () => $('progress').classList.add('hidden'));
 
+  // ---------------- wardrobe and shop ----------------
+  // The student dresses their character here. Coins, purchases and unlocks are checked by the database;
+  // this screen only shows them and asks for changes.
+  let wardScene = null, wardModel = null, wardDrag = null, wardSpin = 0.4;
+  const ward = { draft: null, gender: null, tab: 'char', first: false, busy: false };
+  const SLOT_LABEL = { species: 'Character', skin: 'Skin', body: 'Colour', hair: 'Hair', hairColor: 'Hair colour', eyes: 'Eyes', outfit: 'Outfit', hat: 'Hat' };
+
+  function buildWardScene() {
+    wardScene = new THREE.Scene();
+    setupScene(wardScene, 14, 40);
+    makeSea(wardScene, 80);
+    const stage = new THREE.Group();
+    stage.add(mesh(new THREE.CylinderGeometry(2.2, 2.5, 0.5, 20), mat(0xffe2a8, { flatShading: false }), 0, 0.05, 0));
+    stage.add(mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.08, 20), mat(0xff8a5b, { flatShading: false }), 0, 0.34, 0));
+    stage.add(palm(-2.6, -1.6, 1.2, 0.2)); stage.add(palm(2.8, -2.2, 1, 0.2)); stage.add(flowerBush(2.1, 0.9, 0.2)); stage.add(torch(-2.0, 0.9, 0.2));
+    wardScene.add(bake(stage));
+    const sun = wardScene.userData.sun;
+    Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 }); sun.position.set(6, 12, 8); sun.target.position.set(0, 0, 0);
+    sun.shadow.camera.updateProjectionMatrix();
+    const cv = renderer.domElement;
+    cv.addEventListener('pointerdown', e => { if (activeScene === wardScene) wardDrag = { x: e.clientX, r: wardModel ? wardModel.rotation.y : 0 }; });
+    addEventListener('pointerup', () => { wardDrag = null; });
+    addEventListener('pointermove', e => { if (wardDrag && wardModel) wardModel.rotation.y = wardDrag.r + (e.clientX - wardDrag.x) * 0.012; });
+  }
+  function wardRefreshModel() {
+    if (!has3D || !renderer) return;
+    if (!wardScene) buildWardScene();
+    const rot = wardModel ? wardModel.rotation.y : 0.4;
+    if (wardModel) dropObj(wardModel);
+    wardModel = AVATAR.build(THREE, ward.draft, bake);
+    wardModel.position.set(0, 0.38, 0); wardModel.rotation.y = rot; wardModel.scale.setScalar(1.15);
+    wardScene.add(wardModel);
+    emit(wardScene, 'sparkle', new THREE.Vector3(0, 1.6, 0), 0.35);
+  }
+  function wardrobeFrame(dt, time) {   // called from the main loop
+    const wide = stageSize.w > 900;
+    camera.position.set(wide ? -1.1 : 0, 1.9, 4.6);
+    camera.lookAt(wide ? -1.1 : 0, wide ? 1.05 : 0.55, 0);
+    if (wardModel && !wardDrag && !reduce) wardModel.rotation.y += dt * 0.35;
+    if (wardModel && !reduce) wardModel.userData.body.position.y = Math.abs(Math.sin(time * 2.4)) * 0.05;
+  }
+
+  function openWardrobe(tab, highlight) {
+    const r = rec(); if (!r) return;
+    ward.gender = r.gender || null;
+    ward.draft = AVATAR.clean(r.avatar, ward.gender);
+    ward.first = !r.avatar || !r.avatar.species;
+    ward.tab = tab || (ward.first ? 'char' : ward.tab || 'char');
+    ward.highlight = highlight || null;
+    $('wIntro').textContent = ward.first ? 'Make your explorer! Pick a character and a look. You can change it any time.' : 'Change your look, try your characters and spend your coins.';
+    $('wGender').value = ward.gender || '';
+    $('wErr').textContent = '';
+    $('wardrobe').classList.remove('hidden');
+    $('journey').classList.add('hidden'); $('tags').classList.add('hidden');
+    if (has3D && renderer) { wardRefreshModel(); activeScene = wardScene; }
+    else $('wNo3D').classList.remove('hidden');
+    drawWardrobe();
+  }
+  function closeWardrobe() {
+    $('wardrobe').classList.add('hidden');
+    $('tags').classList.remove('hidden');
+    if (!run) showMap();
+  }
+  function setDraft(slot, id) { ward.draft[slot] = id; ward.highlight = null; wardRefreshModel(); drawWardrobe(); sfx('pop'); }
+
+  function chip(slot, it, state) {
+    const ok = AVATAR.canUse(slot, it.id, state), on = ward.draft[slot] === it.id;
+    const colour = slot === 'skin' || slot === 'body' || slot === 'hairColor';
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'wchip' + (on ? ' on' : '') + (ok ? '' : ' locked') + (colour ? ' swatch' : '');
+    b.setAttribute('aria-pressed', String(on));
+    if (colour) { b.style.setProperty('--sw', it.hex); b.title = it.name; b.setAttribute('aria-label', it.name + (ok ? '' : ' (locked)')); }
+    else {
+      const nm = document.createElement('span'); nm.textContent = it.name; b.appendChild(nm);
+      if (!ok) { const sm = document.createElement('small'); sm.textContent = slot === 'species' ? `Win ${ISL.find(x => x.id === it.unlock).name} with every answer right` : `${it.price} coins in the Shop`; b.appendChild(sm); }
+    }
+    b.addEventListener('click', () => {
+      if (!ok) { $('wErr').textContent = slot === 'species' ? `To get ${it.name}, answer every question on ${ISL.find(x => x.id === it.unlock).name} right without losing a life.` : `Buy ${it.name} in the Shop first.`; if (slot !== 'species') { ward.tab = 'shop'; drawWardrobe(); } return; }
+      $('wErr').textContent = '';
+      setDraft(slot, it.id);
+    });
+    if (ward.highlight === AVATAR.itemId(slot, it.id)) b.classList.add('new');
+    return b;
+  }
+  function group(title, slot, list, state) {
+    const box = document.createElement('div'); box.className = 'wgroup';
+    const h = document.createElement('h4'); h.textContent = title; box.appendChild(h);
+    const row = document.createElement('div'); row.className = 'wrow';
+    list.forEach(it => row.appendChild(chip(slot, it, state)));
+    box.appendChild(row);
+    return box;
+  }
+  function drawWardrobe() {
+    const r = rec(), state = { owned: r.owned || [], unlocked: r.unlocked || [] }, d = ward.draft;
+    $('wCoins').textContent = r.coins || 0;
+    document.querySelectorAll('.wtabs button').forEach(b => { const on = b.dataset.tab === ward.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    const body = $('wBody'); body.innerHTML = '';
+    const human = d.species === 'human';
+    if (ward.tab === 'char') {
+      body.appendChild(group('Characters', 'species', AVATAR.SPECIES, state));
+      const got = AVATAR.SPECIES.filter(sp => AVATAR.canUse('species', sp.id, state)).length;
+      const p = document.createElement('p'); p.className = 'muted'; p.textContent = `You have ${got} of ${AVATAR.SPECIES.length} characters. Win an island with every answer right to collect its character.`;
+      body.appendChild(p);
+    } else if (ward.tab === 'look') {
+      if (human) {
+        body.appendChild(group('Skin', 'skin', AVATAR.SKIN, state));
+        body.appendChild(group('Hair', 'hair', AVATAR.HAIR, state));
+        body.appendChild(group('Hair colour', 'hairColor', AVATAR.HAIRCOL, state));
+      } else body.appendChild(group('Colour', 'body', AVATAR.BODY, state));
+      body.appendChild(group('Eyes', 'eyes', AVATAR.EYES, state));
+    } else if (ward.tab === 'clothes') {
+      body.appendChild(group(human ? 'Outfit' : 'Neckerchief and outfit', 'outfit', AVATAR.OUTFIT, state));
+      body.appendChild(group('Hat', 'hat', AVATAR.HAT, state));
+    } else {
+      const list = document.createElement('div'); list.className = 'shop';
+      AVATAR.shopItems().forEach(it => {
+        const owned = state.owned.includes(it.key);
+        const row = document.createElement('div'); row.className = 'shoprow' + (owned ? ' owned' : '');
+        const t = document.createElement('div'); t.className = 'st';
+        const nm = document.createElement('strong'); nm.textContent = it.name; const sl = document.createElement('small'); sl.textContent = SLOT_LABEL[it.slot];
+        t.append(nm, sl);
+        const b = document.createElement('button'); b.type = 'button';
+        if (owned) { b.className = 'ghost'; b.textContent = ward.draft[it.slot] === it.id ? 'Wearing' : 'Wear'; b.disabled = ward.draft[it.slot] === it.id; b.addEventListener('click', () => setDraft(it.slot, it.id)); }
+        else { b.className = 'buy'; b.textContent = `Buy · ${it.price}`; b.disabled = (r.coins || 0) < it.price || ward.busy; b.title = (r.coins || 0) < it.price ? `You need ${it.price - (r.coins || 0)} more coins` : ''; b.addEventListener('click', () => buy(it)); }
+        row.append(t, b); list.appendChild(row);
+      });
+      const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Earn coins by getting answers right, finishing islands fast and doing well in bonus rounds.';
+      body.append(p, list);
+    }
+  }
+  async function buy(it) {
+    const r = rec();
+    if (ward.busy || (r.coins || 0) < it.price) return;
+    ward.busy = true; $('wErr').textContent = '';
+    try {
+      if (B.mode === 'supabase') { const res = await B.buyItem(it.key); r.coins = res.balance; r.owned = res.owned; }
+      else { r.coins -= it.price; r.owned = (r.owned || []).concat(it.key); }
+      sfx('win'); hudPop(`${it.name} is yours!`, 'good');
+      ward.draft[it.slot] = it.id; wardRefreshModel();
+      refreshAll();
+    } catch (e) { $('wErr').textContent = e.message; }
+    ward.busy = false;
+    drawWardrobe();
+  }
+  document.querySelectorAll('.wtabs button').forEach(b => b.addEventListener('click', () => { ward.tab = b.dataset.tab; drawWardrobe(); }));
+  $('wGender').addEventListener('change', () => {
+    ward.gender = $('wGender').value || null;
+    if (ward.first && ward.draft.species === 'human') { ward.draft.hair = AVATAR.defaults(ward.gender).hair; wardRefreshModel(); drawWardrobe(); }
+  });
+  $('wRandom').addEventListener('click', () => {   // "Surprise me": any mix of things this student may wear
+    const r = rec(), state = { owned: r.owned || [], unlocked: r.unlocked || [] };
+    for (const slot in AVATAR.SLOTS) { const ok = AVATAR.SLOTS[slot].filter(it => AVATAR.canUse(slot, it.id, state)); if (ok.length) ward.draft[slot] = pick(ok).id; }
+    wardRefreshModel(); drawWardrobe(); sfx('hint');
+  });
+  $('wCancel').addEventListener('click', closeWardrobe);
+  $('wSave').addEventListener('click', async () => {
+    const r = rec(); if (ward.busy) return;
+    ward.busy = true; $('wSave').disabled = true; $('wErr').textContent = '';
+    try {
+      if (B.mode === 'supabase') await B.saveAvatar(ward.draft, ward.gender);
+      r.avatar = Object.assign({}, ward.draft); r.gender = ward.gender;
+      hudPop('Looking good!', 'good');
+      closeWardrobe();
+    } catch (e) { $('wErr').textContent = e.message; }
+    ward.busy = false; $('wSave').disabled = false;
+  });
+  $('wardBtn').addEventListener('click', () => { if (!run) openWardrobe(); });
+
+  // ---------------- treasure chest after a game ----------------
+  // One chest per finished game. The database picks what is inside, so it can't be chosen or opened twice.
+  const CHEST_NAME = { wood: 'Wooden', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
+  let chest = null;   // { runId, tier, opened }
+  function offerChest(runId, tier) {
+    chest = { runId, tier, opened: false };
+    const b = $('chestBtn');
+    b.className = 'chestbtn ' + tier;
+    $('chestLabel').textContent = `Open your ${CHEST_NAME[tier]} chest!`;
+    b.classList.remove('hidden');
+  }
+  function localChest(tier) {   // preview mode: the same kind of reward, kept on this screen only
+    const r = rec(), R = { wood: [5, 6, 5, 0, 0], bronze: [10, 11, 10, 60, 0.25], silver: [20, 16, 20, 120, 0.5], gold: [35, 26, 30, 250, 1] }[tier];
+    const coins = R[0] + Math.floor(Math.random() * R[1]);
+    let item = null;
+    if (Math.random() < R[4]) { const pool = AVATAR.shopItems().filter(it => it.price <= R[3] && !(r.owned || []).includes(it.key)); if (pool.length) item = pick(pool).key; }
+    return { tier, coins, points: R[2], item, balance: (r.coins || 0) + coins, owned: item ? (r.owned || []).concat(item) : (r.owned || []) };
+  }
+  function openChestUI() {
+    if (!chest || chest.opened) return;
+    $('result').classList.add('hidden');
+    const ov = $('chest'), box = $('chestBox');
+    ov.classList.remove('hidden', 'open');
+    box.className = 'box shake ' + chest.tier;
+    $('chestTitle').textContent = `${CHEST_NAME[chest.tier]} chest! Tap it to open.`;
+    $('chestLoot').innerHTML = ''; $('chestErr').textContent = '';
+    $('chestDone').classList.add('hidden');
+    box.onclick = startOpen; $('chestTitle').onclick = startOpen;
+    sfx('pop');
+  }
+  async function startOpen() {
+    if (!chest || chest.opened || chest.opening) return;
+    chest.opening = true;
+    const box = $('chestBox');
+    box.className = 'box jump ' + chest.tier;
+    $('chestTitle').textContent = '…';
+    sfx('jump');
+    const wait = new Promise(r => setTimeout(r, reduce ? 50 : 1150));
+    let res = null, err = null;
+    try { res = B.mode === 'supabase' && chest.runId ? await B.openChest(chest.runId) : localChest(chest.tier); } catch (e) { err = e; }
+    await wait;
+    chest.opening = false;
+    if (err) { $('chestErr').textContent = err.message; $('chestTitle').textContent = 'The chest is stuck.'; $('chestDone').textContent = 'Close'; $('chestDone').classList.remove('hidden'); if (/already open|no chest|washed/i.test(err.message)) chest.opened = true; return; }
+    chest.opened = true;
+    // open: lid flies up, a flash, then the loot bursts out one by one
+    $('chest').classList.add('open');
+    const fl = $('chestFlash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+    sfx('win');
+    $('chestTitle').textContent = res.item ? 'Treasure!' : 'Nice haul!';
+    const loot = $('chestLoot');
+    const card = (big, small, cls, delay) => { const d = document.createElement('div'); if (cls) d.className = cls; d.style.animationDelay = delay + 's'; const b = document.createElement('b'); b.textContent = big; const s2 = document.createElement('small'); s2.textContent = small; d.append(b, s2); loot.appendChild(d); };
+    card('+' + res.coins, 'coins', '', 0.25);
+    card('+' + res.points, 'points', '', 0.4);
+    if (res.item) { const [slot, id] = res.item.split(':'); const it = AVATAR.find(slot, id); card(it ? it.name : res.item, 'new ' + (SLOT_LABEL[slot] || 'item').toLowerCase() + ' for your wardrobe', 'item', 0.6); }
+    const r = rec();
+    r.coins = res.balance; r.owned = res.owned || r.owned; r.points = (r.points || 0) + (res.points || 0);
+    if (chest.runId == null) { const h = r.history[r.history.length - 1]; if (h) h.p = (h.p || 0) + res.points; }
+    refreshAll();
+    $('chestBtn').classList.add('hidden');
+    setTimeout(() => { $('chestDone').textContent = res.item ? 'Collect and try it on' : 'Collect'; $('chestDone').classList.remove('hidden'); $('chestDone').focus({ preventScroll: true }); chest.item = res.item; }, reduce ? 0 : 900);
+  }
+  $('chestBtn').addEventListener('click', openChestUI);
+  $('chestDone').addEventListener('click', () => {
+    $('chest').classList.add('hidden');
+    if (chest && chest.item) { const [slot, id] = chest.item.split(':'); endRun(true); showMap(); openWardrobe(slot === 'outfit' || slot === 'hat' ? 'clothes' : 'look', chest.item); chest = null; return; }
+    $('result').classList.remove('hidden');
+  });
   // close the settings menu when clicking anywhere else
   document.addEventListener('click', e => document.querySelectorAll('details.menu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
   addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('details.menu[open]').forEach(d => { d.open = false; }); });
@@ -1382,15 +1901,18 @@
   if (B.mode === 'preview') {
     showForm('previewBox');
   } else {
-    // after a reload, check for a sign-in first, so the sign-in form doesn't flash up
-    showForm('checkBox');
-    B.session()
-      .then(s => s ? afterSignIn() : showForm('signinForm'))
-      .then(() => {
-        if (!sid) return;
-        let wasPlaying = false; try { wasPlaying = sessionStorage.getItem('mi-playing') === '1'; sessionStorage.removeItem('mi-playing'); } catch (e) { /* ignore */ }
-        if (wasPlaying) setTimeout(() => notice('Welcome back! Your last game was not finished, so it was not saved. Pick an island to play again.'), 600);
-      })
-      .catch(() => showForm('signinForm'));
+    const welcomeBack = () => {
+      if (!sid) return;
+      let wasPlaying = false; try { wasPlaying = sessionStorage.getItem('mi-playing') === '1'; sessionStorage.removeItem('mi-playing'); } catch (e) { /* ignore */ }
+      if (wasPlaying) setTimeout(() => notice('Welcome back! Your last game was not finished, so it was not saved. Pick an island to play again.'), 600);
+    };
+    if (B.hasStoredSession()) {
+      // already signed in in this tab: no sign-in screen at all, the map shows while the record loads
+      $('login').classList.add('hidden');
+      B.session()
+        .then(s => { if (!s) throw new Error('signed out'); return afterSignIn(); })
+        .then(welcomeBack)
+        .catch(() => { $('login').classList.remove('hidden'); showForm('signinForm'); });
+    } else showForm('signinForm');
   }
 }

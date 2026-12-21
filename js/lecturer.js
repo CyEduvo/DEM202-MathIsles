@@ -105,7 +105,10 @@
   // ---------------- start ----------------
   if (B.mode !== 'supabase') gate('noConfig');
   else {
-    gate('lsignin');
-    B.session().then(s => { if (s) afterSignIn(); });
+    if (B.hasStoredSession()) {
+      // signed in already in this tab: go straight to the dashboard and load it; no sign-in screen in between
+      $('gate').classList.add('hidden'); $('dashboard').classList.remove('hidden'); $('dashNote').textContent = 'Loading…';
+      B.session().then(s => (s ? afterSignIn() : gate('lsignin'))).catch(() => gate('lsignin'));
+    } else gate('lsignin');
   }
 }

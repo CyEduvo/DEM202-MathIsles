@@ -24,7 +24,7 @@ pre.sql{white-space:pre-wrap;background:#fff;border-radius:12px;padding:10px;fon
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest('table').rows[0].cells[i];c.dataset.l=h?h.textContent:''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<section id="gate">
+<section id="gate" class="hidden">
   <div class="card">
     <h1>Lecturer sign-in</h1>
     <p class="muted" id="gateNote">Maths Isles · DEM202</p>
@@ -78,6 +78,7 @@ pre.sql{white-space:pre-wrap;background:#fff;border-radius:12px;padding:10px;fon
     </div>
   </div>
 </section>
+<script>try{for(var i=0;i<sessionStorage.length;i++){if(/^sb-.*-auth-token$/.test(sessionStorage.key(i))){window.__signedIn=1;break;}}}catch(e){}if(window.__signedIn)document.getElementById('dashboard').classList.remove('hidden');else{document.getElementById('gate').classList.remove('hidden');document.getElementById('lsignin').classList.remove('hidden');}</script>
 
 <script src="config.js"></script>
 <script src="js/questions.js"></script>

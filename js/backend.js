@@ -32,20 +32,46 @@ window.Backend = (() => {
 
   // ---------- build the progress record the pages use ----------
   const starsFor = (right, n) => { const p = right / n; return p >= 0.9 ? 3 : p >= 0.7 ? 2 : p >= 0.5 ? 1 : 0; };
-  function buildRecord(p, runs, answers) {
-    const r = { sid: p.student_id, name: p.name, uid: p.id, islands: {}, topics: {}, kinds: {}, history: [], hints: 0, points: 0, updated: 0 };
+  // the same rules the database uses (finish_run in setup.sql); here they only drive what the screen shows
+  const MEDALS = ['gold', 'silver', 'bronze'];
+  const rules = {
+    core: () => 25,
+    chestFor: stars => ['wood', 'bronze', 'silver', 'gold'][stars] || 'wood',
+    bonusCount: 3, bonusSeconds: 60,
+    medalLimits: island => { const n = rules.core(island); return { gold: n * 25 + 75, silver: n * 40 + 75, bronze: n * 60 + 75 }; },
+    medalFor(island, seconds, stars) { if (stars < 1) return null; const L = rules.medalLimits(island); return seconds <= L.gold ? 'gold' : seconds <= L.silver ? 'silver' : seconds <= L.bronze ? 'bronze' : null; },
+    medalCoins: m => ({ gold: 15, silver: 8, bronze: 3 })[m] || 0,
+    score(island, answers, seconds) {
+      let right = 0, streak = 0, points = 0, bonusRight = 0, hints = 0;
+      answers.forEach(a => {
+        if (a.lost) return;   // answers from a part that was played again after losing all lives
+        if (a.bonus) { if (a.correct) { bonusRight++; points += 15; } return; }
+        if (a.hinted) hints++;
+        if (a.correct) { right++; streak++; points += a.hinted ? 5 : 10 + Math.min(10, 2 * (streak - 1)); } else streak = 0;
+      });
+      const total = rules.core(island), stars = starsFor(right, total), medal = rules.medalFor(island, seconds, stars);
+      return { right, total, points, bonus_right: bonusRight, hints, stars, medal, coins: Math.floor(points / 5) + rules.medalCoins(medal), seconds: Math.round(seconds) };
+    }
+  };
+  function buildRecord(p, runs, answers, state) {
+    state = state || {};
+    const r = { sid: p.student_id, name: p.name, uid: p.id, islands: {}, topics: {}, kinds: {}, history: [], hints: 0, points: 0, updated: 0,
+      avatar: p.avatar || {}, gender: p.gender || null, coins: state.coins || 0, owned: state.owned || [], unlocked: state.unlocked || [] };
     runs.slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).forEach(x => {
       const cur = r.islands[x.island] || { best: 0, stars: 0, plays: 0, of: x.total };
       cur.best = Math.max(cur.best, x.right_count); cur.of = x.total; cur.plays++;
       cur.stars = Math.max(cur.stars, starsFor(x.right_count, x.total));
+      if (x.medal && (!cur.medal || MEDALS.indexOf(x.medal) < MEDALS.indexOf(cur.medal))) cur.medal = x.medal;
+      if (x.seconds && x.right_count >= x.total * 0.5 && (!cur.time || x.seconds < cur.time)) cur.time = x.seconds;
       r.islands[x.island] = cur;
       r.points += x.points; r.hints += x.hints;
       const t = new Date(x.created_at).getTime();
       r.updated = Math.max(r.updated, t);
-      r.history.push({ i: x.island, r: x.right_count, n: x.total, h: x.hints, t });
+      r.history.push({ i: x.island, r: x.right_count, n: x.total, h: x.hints, t, m: x.medal || null, s: x.seconds || null });
     });
     r.history = r.history.slice(-30);
     answers.forEach(a => {
+      if (a.bonus) return;   // bonus-round answers don't change topic scores
       const T = r.topics[a.topic] = r.topics[a.topic] || { a: 0, r: 0 };
       const K = r.kinds[a.kind] = r.kinds[a.kind] || { a: 0, r: 0 };
       T.a++; K.a++; if (a.correct) { T.r++; K.r++; }
@@ -64,6 +90,17 @@ window.Backend = (() => {
   }
 
   // ---------- students ----------
+  // Is a sign-in saved in this tab? Read straight from storage, so a reload can go to the right screen at once.
+  function hasStoredSession() {
+    if (mode !== 'supabase') return false;
+    try {
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i);
+        if (/^sb-.*-auth-token$/.test(k)) { const v = JSON.parse(sessionStorage.getItem(k) || 'null'); if (v && (v.access_token || v.refresh_token)) return true; }
+      }
+    } catch (e) { /* storage blocked */ }
+    return false;
+  }
   async function session() { if (!sb) return null; const { data } = await sb.auth.getSession(); return data.session; }
   async function myProfile() {
     const s = await session(); if (!s) return null;
@@ -73,9 +110,11 @@ window.Backend = (() => {
   }
   async function myRecord() {
     const p = await myProfile(); if (!p) return null;
-    const runs = await all(() => sb.from('runs').select('island,right_count,total,points,hints,created_at').eq('user_id', p.id).order('id'));
-    const ans = await all(() => sb.from('answers').select('kind,topic,correct').eq('user_id', p.id).order('id'));
-    return buildRecord(p, runs, ans);
+    const runs = await all(() => sb.from('runs').select('*').eq('user_id', p.id).order('id'));
+    const ans = await all(() => sb.from('answers').select('*').eq('user_id', p.id).order('id'));
+    let state = null;
+    try { const res = await sb.from('student_state').select('coins,owned,unlocked').eq('user_id', p.id).maybeSingle(); state = res.data; } catch (e) { /* not set up yet */ }
+    return buildRecord(p, runs, ans, state);
   }
   async function studentSignIn(id, password) {
     const { error } = await sb.auth.signInWithPassword({ email: idEmail(id), password });
@@ -103,14 +142,34 @@ window.Backend = (() => {
     const { error } = await sb.rpc('join_class', { p_code: String(code || '').trim(), p_student_id: normId(id), p_name: String(name || '').trim().slice(0, 60) });
     if (error) throw new Error(nice(error));
   }
-  async function saveRun(run) {
+  // a game is started and finished through the database, which checks it and works out the rewards
+  const notSetUp = e => /could not find the function|schema cache|does not exist/i.test(String((e && e.message) || e));
+  const SETUP_MSG = 'The class database needs an update. Ask your lecturer to run the latest setup.sql in Supabase.';
+  async function startRun(island) {
+    const { data, error } = await sb.rpc('start_run', { p_island: island });
+    if (error) throw new Error(notSetUp(error) ? SETUP_MSG : nice(error));
+    return data;
+  }
+  async function finishRun(token, answers) {
     const s = await session(); if (!s) throw new Error('You are signed out. Sign in again to save.');
-    const { data, error } = await sb.from('runs').insert({ island: run.island, right_count: run.right, total: run.total, points: run.points, hints: run.hints }).select('id').single();
-    if (error) throw new Error(nice(error));
-    const rows = run.answers.map(a => ({ run_id: data.id, kind: a.kind, topic: a.topic, tier: a.tier, correct: a.correct, hinted: a.hinted }));
-    const res = await sb.from('answers').insert(rows);
-    if (res.error) throw new Error(nice(res.error));
-    return true;
+    if (!token) throw new Error('This game was not started properly, so it cannot be saved. Please play it again.');
+    const { data, error } = await sb.rpc('finish_run', { p_token: token, p_answers: answers });
+    if (error) throw new Error(notSetUp(error) ? SETUP_MSG : nice(error));
+    return data;
+  }
+  async function buyItem(key) {
+    const { data, error } = await sb.rpc('buy_item', { p_item: key });
+    if (error) throw new Error(notSetUp(error) ? SETUP_MSG : nice(error));
+    return data;
+  }
+  async function openChest(runId) {
+    const { data, error } = await sb.rpc('open_chest', { p_run: runId });
+    if (error) throw new Error(notSetUp(error) ? SETUP_MSG : nice(error));
+    return data;
+  }
+  async function saveAvatar(avatar, gender) {
+    const { error } = await sb.rpc('save_avatar', { p_avatar: avatar, p_gender: gender || null });
+    if (error) throw new Error(notSetUp(error) ? SETUP_MSG : nice(error));
   }
   async function signOut() { if (sb) await sb.auth.signOut(); }
 
@@ -132,13 +191,16 @@ window.Backend = (() => {
   async function currentEmail() { const s = await session(); return s ? s.user.email : ''; }
   async function allRecords() {
     const profiles = await all(() => sb.from('profiles').select('*').order('student_id'));
-    const runs = await all(() => sb.from('runs').select('user_id,island,right_count,total,points,hints,created_at').order('id'));
-    const ans = await all(() => sb.from('answers').select('user_id,kind,topic,correct').order('id'));
+    const runs = await all(() => sb.from('runs').select('*').order('id'));
+    const ans = await all(() => sb.from('answers').select('*').order('id'));
+    let states = [];
+    try { states = await all(() => sb.from('student_state').select('user_id,coins,owned,unlocked').order('user_id')); } catch (e) { /* not set up yet */ }
     const byU = {};
-    profiles.forEach(p => { byU[p.id] = { p, runs: [], ans: [] }; });
+    profiles.forEach(p => { byU[p.id] = { p, runs: [], ans: [], st: null }; });
     runs.forEach(x => byU[x.user_id] && byU[x.user_id].runs.push(x));
     ans.forEach(x => byU[x.user_id] && byU[x.user_id].ans.push(x));
-    return Object.values(byU).map(o => buildRecord(o.p, o.runs, o.ans));
+    states.forEach(x => { if (byU[x.user_id]) byU[x.user_id].st = x; });
+    return Object.values(byU).map(o => buildRecord(o.p, o.runs, o.ans, o.st));
   }
   async function getJoinCode() {
     const { data, error } = await sb.from('class_settings').select('join_code').eq('id', 1).maybeSingle();
@@ -154,6 +216,6 @@ window.Backend = (() => {
     if (error) throw new Error(nice(error));
   }
 
-  return { mode, normId, nice, session, myProfile, myRecord, studentSignIn, studentSignUp, joinClass, saveRun, signOut,
+  return { mode, normId, nice, rules, hasStoredSession, session, myProfile, myRecord, studentSignIn, studentSignUp, joinClass, startRun, finishRun, openChest, buyItem, saveAvatar, signOut,
     lecturerSignIn, lecturerSignUp, isLecturer, emailConfirmOn, currentEmail, allRecords, getJoinCode, setJoinCode, deleteStudent, starsFor };
 })();

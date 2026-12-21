@@ -76,11 +76,14 @@ begin
   if not exists (select 1 from public.class_settings where id = 1 and join_code = p_code) then
     raise exception 'Wrong class code';
   end if;
-  if length(trim(coalesce(p_student_id, ''))) < 2 or length(trim(coalesce(p_name, ''))) < 1 then
+  -- keep names and IDs plain: no control characters or angle brackets, sensible lengths
+  p_name := left(trim(regexp_replace(coalesce(p_name, ''), '[[:cntrl:]<>]', '', 'g')), 60);
+  p_student_id := upper(regexp_replace(coalesce(p_student_id, ''), '\s', '', 'g'));
+  if p_student_id !~ '^[A-Z0-9._-]{2,20}$' or length(p_name) < 1 then
     raise exception 'Name and student ID are needed';
   end if;
   insert into public.profiles (id, student_id, name, email)
-  values (auth.uid(), upper(regexp_replace(p_student_id, '\s', '', 'g')), left(trim(p_name), 60), lower(auth.jwt() ->> 'email'))
+  values (auth.uid(), p_student_id, p_name, lower(auth.jwt() ->> 'email'))
   on conflict (id) do update set name = excluded.name, email = excluded.email;
 end;
 $$;
@@ -118,18 +121,13 @@ create policy "lecturer changes class code" on public.class_settings
 drop policy if exists "own or lecturer can read runs" on public.runs;
 create policy "own or lecturer can read runs" on public.runs
   for select to authenticated using (user_id = auth.uid() or public.is_lecturer());
+-- games are saved only through finish_run() below, which checks them; no direct writes
 drop policy if exists "students add own runs" on public.runs;
-create policy "students add own runs" on public.runs
-  for insert to authenticated
-  with check (user_id = auth.uid() and exists (select 1 from public.profiles where id = auth.uid()));
 
 drop policy if exists "own or lecturer can read answers" on public.answers;
 create policy "own or lecturer can read answers" on public.answers
   for select to authenticated using (user_id = auth.uid() or public.is_lecturer());
 drop policy if exists "students add own answers" on public.answers;
-create policy "students add own answers" on public.answers
-  for insert to authenticated
-  with check (user_id = auth.uid() and exists (select 1 from public.runs r where r.id = run_id and r.user_id = auth.uid()));
 
 -- Table rights for signed-in users. Some Supabase projects don't give these
 -- automatically. The policies above still decide which rows each person sees.
@@ -137,9 +135,348 @@ grant usage on schema public to authenticated;
 grant select, delete on public.profiles to authenticated;
 grant select on public.lecturers to authenticated;
 grant select, update on public.class_settings to authenticated;
-grant select, insert on public.runs to authenticated;
-grant select, insert on public.answers to authenticated;
+grant select on public.runs to authenticated;
+grant select on public.answers to authenticated;
+revoke insert, update, delete on public.runs, public.answers from authenticated;
+revoke update, insert on public.profiles from authenticated;
 grant usage on all sequences in schema public to authenticated;
 
 -- Nobody signed out can read or write anything
 revoke all on public.profiles, public.lecturers, public.class_settings, public.runs, public.answers from anon;
+
+
+-- =====================================================================
+-- Part 2: avatars, wardrobe, timers, coins, shop and unlocks
+-- Points, coins, unlocks and purchases are worked out here in the
+-- database, never trusted from the game, so they can't be typed in.
+-- =====================================================================
+
+alter table public.profiles add column if not exists avatar jsonb not null default '{}'::jsonb;
+alter table public.profiles add column if not exists gender text;
+alter table public.profiles drop constraint if exists profiles_gender_check;
+alter table public.profiles add constraint profiles_gender_check check (gender is null or gender in ('male', 'female', 'other', 'unsaid'));
+
+alter table public.runs add column if not exists seconds int;
+alter table public.runs add column if not exists coins int not null default 0;
+alter table public.runs add column if not exists medal text;
+alter table public.runs add column if not exists bonus_right int not null default 0;
+alter table public.answers add column if not exists bonus boolean not null default false;
+alter table public.answers add column if not exists ms int;
+alter table public.answers add column if not exists lost boolean not null default false;
+alter table public.runs add column if not exists lost_count int not null default 0;
+alter table public.runs add column if not exists chest text;
+alter table public.runs add column if not exists chest_opened boolean not null default false;
+alter table public.runs add column if not exists chest_reward jsonb;
+
+-- each student's coins, shop items and unlocked characters
+create table if not exists public.student_state (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  coins int not null default 0 check (coins >= 0),
+  owned text[] not null default '{}',
+  unlocked text[] not null default '{}',
+  updated_at timestamptz not null default now()
+);
+
+-- everything a student can wear: free (price 0), shop items (price > 0) and characters won on an island (unlock)
+create table if not exists public.items (
+  id text primary key,
+  slot text not null,
+  price int not null default 0 check (price >= 0),
+  unlock text
+);
+insert into public.items (id, slot, price, unlock) values
+  ('species:human', 'species', 0, null),
+  ('species:turtle', 'species', 0, 'i1'),
+  ('species:crab', 'species', 0, 'i2'),
+  ('species:frog', 'species', 0, 'i3'),
+  ('species:parrot', 'species', 0, 'i4'),
+  ('species:monkey', 'species', 0, 'i5'),
+  ('species:bear', 'species', 0, 'i6'),
+  ('species:robot', 'species', 0, 'i7'),
+  ('species:dragon', 'species', 0, 'i8'),
+  ('skin:sk1', 'skin', 0, null),
+  ('skin:sk2', 'skin', 0, null),
+  ('skin:sk3', 'skin', 0, null),
+  ('skin:sk4', 'skin', 0, null),
+  ('skin:sk5', 'skin', 0, null),
+  ('skin:sk6', 'skin', 0, null),
+  ('body:b1', 'body', 0, null),
+  ('body:b2', 'body', 0, null),
+  ('body:b3', 'body', 0, null),
+  ('body:b4', 'body', 0, null),
+  ('body:b5', 'body', 0, null),
+  ('body:b6', 'body', 0, null),
+  ('body:b7', 'body', 0, null),
+  ('body:b8', 'body', 0, null),
+  ('body:b9', 'body', 0, null),
+  ('body:b10', 'body', 0, null),
+  ('hair:none', 'hair', 0, null),
+  ('hair:short', 'hair', 0, null),
+  ('hair:spiky', 'hair', 0, null),
+  ('hair:bob', 'hair', 0, null),
+  ('hair:long', 'hair', 0, null),
+  ('hair:bun', 'hair', 0, null),
+  ('hair:curly', 'hair', 40, null),
+  ('hair:ponytail', 'hair', 40, null),
+  ('hair:mohawk', 'hair', 60, null),
+  ('hair:afro', 'hair', 60, null),
+  ('hairColor:h1', 'hairColor', 0, null),
+  ('hairColor:h2', 'hairColor', 0, null),
+  ('hairColor:h3', 'hairColor', 0, null),
+  ('hairColor:h4', 'hairColor', 0, null),
+  ('hairColor:h5', 'hairColor', 0, null),
+  ('hairColor:h6', 'hairColor', 0, null),
+  ('hairColor:h7', 'hairColor', 0, null),
+  ('hairColor:h8', 'hairColor', 0, null),
+  ('eyes:round', 'eyes', 0, null),
+  ('eyes:happy', 'eyes', 0, null),
+  ('eyes:sleepy', 'eyes', 0, null),
+  ('eyes:wink', 'eyes', 30, null),
+  ('eyes:sparkle', 'eyes', 40, null),
+  ('eyes:heart', 'eyes', 60, null),
+  ('eyes:shades', 'eyes', 80, null),
+  ('outfit:aloha_red', 'outfit', 0, null),
+  ('outfit:aloha_blue', 'outfit', 0, null),
+  ('outfit:tank', 'outfit', 0, null),
+  ('outfit:hoodie', 'outfit', 60, null),
+  ('outfit:vest', 'outfit', 80, null),
+  ('outfit:wetsuit', 'outfit', 100, null),
+  ('outfit:hero', 'outfit', 150, null),
+  ('hat:none', 'hat', 0, null),
+  ('hat:straw', 'hat', 40, null),
+  ('hat:cap', 'hat', 50, null),
+  ('hat:flowers', 'hat', 70, null),
+  ('hat:pirate', 'hat', 120, null),
+  ('hat:crown', 'hat', 250, null)
+on conflict (id) do update set slot = excluded.slot, price = excluded.price, unlock = excluded.unlock;
+
+-- a game must be started here first, so the database knows how long it really took
+create table if not exists public.run_tokens (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  island text not null,
+  started_at timestamptz not null default now(),
+  used boolean not null default false
+);
+create index if not exists run_tokens_user_idx on public.run_tokens (user_id, started_at desc);
+
+alter table public.student_state enable row level security;
+alter table public.items enable row level security;
+alter table public.run_tokens enable row level security;
+drop policy if exists "own or lecturer can read state" on public.student_state;
+create policy "own or lecturer can read state" on public.student_state
+  for select to authenticated using (user_id = auth.uid() or public.is_lecturer());
+drop policy if exists "anyone signed in reads items" on public.items;
+create policy "anyone signed in reads items" on public.items for select to authenticated using (true);
+grant select on public.student_state, public.items to authenticated;
+revoke insert, update, delete on public.student_state, public.items from authenticated;
+revoke all on public.run_tokens from authenticated;
+revoke all on public.student_state, public.items, public.run_tokens from anon;
+
+-- start a game: returns a ticket that finish_run needs
+create or replace function public.start_run(p_island text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare v_id uuid;
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  if not exists (select 1 from public.profiles where id = auth.uid()) then raise exception 'Join your class first'; end if;
+  if p_island is null or p_island not in ('i1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7', 'i8') then raise exception 'Unknown island'; end if;
+  if (select count(*) from public.run_tokens where user_id = auth.uid() and started_at > now() - interval '1 minute') >= 6 then
+    raise exception 'Too many games started at once. Wait a minute and try again.';
+  end if;
+  delete from public.run_tokens where user_id = auth.uid() and started_at < now() - interval '1 day';
+  insert into public.run_tokens (user_id, island) values (auth.uid(), p_island) returning id into v_id;
+  return v_id;
+end;
+$$;
+
+-- finish a game: checks it, works out points, coins, medal and unlocks, and saves it
+create or replace function public.finish_run(p_token uuid, p_answers jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  t public.run_tokens%rowtype;
+  a jsonb;
+  v_elapsed numeric; v_core int; v_cn int := 0; v_bn int := 0; v_ln int := 0; v_lost boolean;
+  v_right int := 0; v_streak int := 0; v_points int := 0; v_hints int := 0; v_bonus_right int := 0; v_bonus_ms int := 0;
+  v_medal text := null; v_coins int; v_stars int; v_run bigint; v_new text[] := '{}'; v_bal int; v_sp text;
+  v_correct boolean; v_hinted boolean; v_bonus boolean; v_tier int; v_ms int; v_chest text;
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  select * into t from public.run_tokens where id = p_token and user_id = auth.uid() for update;
+  if not found then raise exception 'This game could not be checked. Please play it again.'; end if;
+  if t.used then raise exception 'This game was already saved.'; end if;
+  v_elapsed := extract(epoch from now() - t.started_at);
+  if v_elapsed > 7200 then raise exception 'This game took too long to save. Please play it again.'; end if;
+  if p_answers is null or jsonb_typeof(p_answers) <> 'array' or jsonb_array_length(p_answers) > 200 then raise exception 'This game does not look complete.'; end if;
+  v_core := 25;   -- every island has 25 main questions
+
+  for a in select value from jsonb_array_elements(p_answers) loop
+    if jsonb_typeof(a) <> 'object'
+       or coalesce(a ->> 'kind', '') !~ '^[a-z0-9_]{2,40}$'
+       or coalesce(a ->> 'topic', '') not in ('i1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7')
+       or (t.island <> 'i8' and a ->> 'topic' <> t.island)
+       or coalesce(a ->> 'tier', '') not in ('1', '2', '3')
+       or jsonb_typeof(a -> 'correct') <> 'boolean' then
+      raise exception 'This game does not look right.';
+    end if;
+    v_correct := (a ->> 'correct')::boolean;
+    v_hinted := coalesce((a ->> 'hinted')::boolean, false);
+    v_bonus := coalesce((a ->> 'bonus')::boolean, false);
+    v_lost := coalesce((a ->> 'lost')::boolean, false);
+    v_ms := least(greatest(coalesce((a ->> 'ms')::numeric, 0), 0), 600000)::int;
+    if v_lost then
+      v_ln := v_ln + 1;          -- a part played again after losing all lives: kept for the records, no points
+      if v_bonus then raise exception 'This game does not look right.'; end if;
+    elsif v_bonus then
+      if v_cn < v_core then raise exception 'This game does not look right.'; end if;   -- bonus questions come after the main ones
+      v_bn := v_bn + 1; v_bonus_ms := v_bonus_ms + v_ms;
+      if v_correct then v_bonus_right := v_bonus_right + 1; v_points := v_points + 15; end if;
+    else
+      v_cn := v_cn + 1;
+      if v_hinted then v_hints := v_hints + 1; end if;
+      if v_correct then
+        v_right := v_right + 1; v_streak := v_streak + 1;
+        v_points := v_points + case when v_hinted then 5 else 10 + least(10, 2 * (v_streak - 1)) end;
+      else v_streak := 0; end if;
+    end if;
+  end loop;
+  if v_cn <> v_core or v_bn > 3 or v_ln > 150 then raise exception 'This game does not look complete.'; end if;
+  if v_elapsed < (v_cn + v_bn + v_ln) * 2 then raise exception 'That was too fast to be real. Please play the game again.'; end if;
+  if v_bonus_ms > 65000 then raise exception 'The bonus round took longer than its timer.'; end if;
+
+  v_stars := case when v_right >= ceil(v_core * 0.9) then 3 when v_right >= ceil(v_core * 0.7) then 2 when v_right >= ceil(v_core * 0.5) then 1 else 0 end;
+  if v_stars >= 1 then   -- medals for speed need at least half right
+    v_medal := case when v_elapsed <= v_core * 25 + 75 then 'gold' when v_elapsed <= v_core * 40 + 75 then 'silver' when v_elapsed <= v_core * 60 + 75 then 'bronze' else null end;
+  end if;
+  v_coins := v_points / 5 + case v_medal when 'gold' then 15 when 'silver' then 8 when 'bronze' then 3 else 0 end;
+  v_chest := case v_stars when 3 then 'gold' when 2 then 'silver' when 1 then 'bronze' else 'wood' end;   -- every finished game earns one chest
+
+  insert into public.runs (user_id, island, right_count, total, points, hints, seconds, coins, medal, bonus_right, lost_count, chest)
+  values (auth.uid(), t.island, v_right, v_core, v_points, v_hints, round(v_elapsed)::int, v_coins, v_medal, v_bonus_right, v_ln, v_chest)
+  returning id into v_run;
+  insert into public.answers (run_id, user_id, kind, topic, tier, correct, hinted, bonus, lost, ms)
+  select v_run, auth.uid(), x ->> 'kind', x ->> 'topic', (x ->> 'tier')::int, (x ->> 'correct')::boolean,
+         coalesce((x ->> 'hinted')::boolean, false), coalesce((x ->> 'bonus')::boolean, false), coalesce((x ->> 'lost')::boolean, false),
+         least(greatest(coalesce((x ->> 'ms')::numeric, 0), 0), 600000)::int
+  from jsonb_array_elements(p_answers) x;
+  update public.run_tokens set used = true where id = p_token;
+
+  insert into public.student_state (user_id) values (auth.uid()) on conflict (user_id) do nothing;
+  if v_right = v_core and v_ln = 0 then   -- every main question right and no lives lost: this island's character joins the wardrobe
+    select id into v_sp from public.items where slot = 'species' and unlock = t.island;
+    if v_sp is not null and not exists (select 1 from public.student_state where user_id = auth.uid() and v_sp = any (unlocked)) then
+      v_new := array[v_sp];
+    end if;
+  end if;
+  update public.student_state
+     set coins = coins + v_coins, unlocked = unlocked || v_new, updated_at = now()
+   where user_id = auth.uid()
+  returning coins into v_bal;
+
+  return jsonb_build_object('points', v_points, 'coins', v_coins, 'medal', v_medal, 'stars', v_stars, 'right', v_right,
+                            'total', v_core, 'bonus_right', v_bonus_right, 'unlocked', to_jsonb(v_new), 'balance', v_bal,
+                            'seconds', round(v_elapsed)::int, 'run_id', v_run, 'chest', v_chest);
+end;
+$$;
+
+-- open the treasure chest of a finished game: once per game, contents picked here so they can't be chosen by the player
+create or replace function public.open_chest(p_run bigint)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare r public.runs%rowtype; st public.student_state%rowtype; v_coins int; v_points int; v_max int; v_chance numeric; v_item text;
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  select * into r from public.runs where id = p_run and user_id = auth.uid() for update;
+  if not found or r.chest is null then raise exception 'There is no chest for this game.'; end if;
+  if r.chest_opened then raise exception 'This chest is already open.'; end if;
+  if r.created_at < now() - interval '1 day' then raise exception 'This chest has washed away. Play again for a new one.'; end if;
+  case r.chest
+    when 'gold' then v_coins := 35 + floor(random() * 26)::int; v_points := 30; v_max := 250; v_chance := 1;
+    when 'silver' then v_coins := 20 + floor(random() * 16)::int; v_points := 20; v_max := 120; v_chance := 0.5;
+    when 'bronze' then v_coins := 10 + floor(random() * 11)::int; v_points := 10; v_max := 60; v_chance := 0.25;
+    else v_coins := 5 + floor(random() * 6)::int; v_points := 5; v_max := 0; v_chance := 0;
+  end case;
+  insert into public.student_state (user_id) values (auth.uid()) on conflict (user_id) do nothing;
+  select * into st from public.student_state where user_id = auth.uid() for update;
+  if random() < v_chance then
+    select id into v_item from public.items where price > 0 and price <= v_max and not (id = any (st.owned)) order by random() limit 1;
+  end if;
+  update public.student_state
+     set coins = coins + v_coins, owned = case when v_item is null then owned else owned || v_item end, updated_at = now()
+   where user_id = auth.uid() returning * into st;
+  update public.runs set chest_opened = true, points = least(1000, points + v_points),
+         chest_reward = jsonb_build_object('coins', v_coins, 'points', v_points, 'item', v_item)
+   where id = p_run;
+  return jsonb_build_object('tier', r.chest, 'coins', v_coins, 'points', v_points, 'item', v_item, 'balance', st.coins, 'owned', to_jsonb(st.owned));
+end;
+$$;
+
+-- buy something in the shop with coins
+create or replace function public.buy_item(p_item text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare v_price int; v_state public.student_state%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  select price into v_price from public.items where id = p_item and price > 0;
+  if v_price is null then raise exception 'That item is not in the shop.'; end if;
+  insert into public.student_state (user_id) select auth.uid() where exists (select 1 from public.profiles where id = auth.uid()) on conflict (user_id) do nothing;
+  select * into v_state from public.student_state where user_id = auth.uid() for update;
+  if not found then raise exception 'Join your class first'; end if;
+  if p_item = any (v_state.owned) then raise exception 'You already have this.'; end if;
+  if v_state.coins < v_price then raise exception 'Not enough coins yet.'; end if;
+  update public.student_state set coins = coins - v_price, owned = owned || p_item, updated_at = now()
+   where user_id = auth.uid() returning * into v_state;
+  return jsonb_build_object('balance', v_state.coins, 'owned', to_jsonb(v_state.owned));
+end;
+$$;
+
+-- save the look: only items the student may wear are accepted
+create or replace function public.save_avatar(p_avatar jsonb, p_gender text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare k text; v text; it public.items%rowtype; st public.student_state%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  if not exists (select 1 from public.profiles where id = auth.uid()) then raise exception 'Join your class first'; end if;
+  if p_gender is not null and p_gender not in ('male', 'female', 'other', 'unsaid') then raise exception 'Unknown choice'; end if;
+  if p_avatar is null or jsonb_typeof(p_avatar) <> 'object' or length(p_avatar::text) > 600 then raise exception 'That look could not be saved.'; end if;
+  select * into st from public.student_state where user_id = auth.uid();
+  for k, v in select key, value #>> '{}' from jsonb_each(p_avatar) loop
+    if k not in ('species', 'skin', 'body', 'hair', 'hairColor', 'eyes', 'outfit', 'hat') then raise exception 'That look could not be saved.'; end if;
+    select * into it from public.items where id = k || ':' || coalesce(v, '') and slot = k;
+    if not found then raise exception 'That look could not be saved.'; end if;
+    if it.unlock is not null and not (it.id = any (coalesce(st.unlocked, '{}'))) then raise exception 'Win that island with every answer right to use this character.'; end if;
+    if it.price > 0 and not (it.id = any (coalesce(st.owned, '{}'))) then raise exception 'Buy that in the shop first.'; end if;
+  end loop;
+  update public.profiles set avatar = p_avatar, gender = p_gender where id = auth.uid();
+end;
+$$;
+
+revoke all on function public.start_run(text) from public, anon;
+revoke all on function public.finish_run(uuid, jsonb) from public, anon;
+revoke all on function public.buy_item(text) from public, anon;
+revoke all on function public.save_avatar(jsonb, text) from public, anon;
+revoke all on function public.open_chest(bigint) from public, anon;
+grant execute on function public.open_chest(bigint) to authenticated;
+grant execute on function public.start_run(text) to authenticated;
+grant execute on function public.finish_run(uuid, jsonb) to authenticated;
+grant execute on function public.buy_item(text) to authenticated;
+grant execute on function public.save_avatar(jsonb, text) to authenticated;

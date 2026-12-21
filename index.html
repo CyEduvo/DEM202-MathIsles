@@ -17,8 +17,10 @@
   <div class="pill who" id="who"></div>
   <div class="pill"><span class="ic star" aria-hidden="true">★</span>Stars <b id="starCount">0</b></div>
   <div class="pill"><span class="ic shell" aria-hidden="true"></span>Points <b id="pointCount">0</b></div>
+  <div class="pill"><span class="ic coin" aria-hidden="true">c</span>Coins <b id="coinCount">0</b></div>
   <div class="grow"></div>
   <button class="ghost hidden" id="mapBtn">Back to the map</button>
+  <button class="ghost" id="wardBtn">Wardrobe</button>
   <button class="ghost" id="progressBtn">My progress</button>
   <details class="menu">
     <summary class="ghost">Settings</summary>
@@ -95,8 +97,10 @@
   </div>
 </section>
 
+<script>try{for(var i=0;i<sessionStorage.length;i++){if(/^sb-.*-auth-token$/.test(sessionStorage.key(i))){window.__signedIn=1;break;}}}catch(e){}if(window.__signedIn)document.getElementById('login').classList.add('hidden');</script>
+
 <aside id="journey" class="card hidden">
-  <header><h2>Island map</h2><p>10 questions per island, easy to hard. The volcano has 15.</p></header>
+  <header><h2>Island map</h2><p>25 questions per island, easy to hard. A checkpoint every 5, and 3 lives.</p></header>
   <div id="jlist"></div>
 </aside>
 
@@ -107,12 +111,14 @@
     <p id="introTopic"></p>
     <div class="meter"><span class="t1">Easy</span><span class="t2">Medium</span><span class="t3">Hard</span></div>
     <p id="introCount"></p>
+    <div class="medals" id="introMedals"></div>
+    <p class="introErr" id="introErr" role="alert"></p>
     <button class="next" id="introGo" type="button">Let's go!</button>
   </div>
 </section>
 
 <section id="qcard" class="card hidden">
-  <div id="qmeta"><span id="qnum"></span><span class="chip t1" id="qtier"></span><span id="qisle"></span><span id="qstreak"></span></div>
+  <div id="qmeta"><span id="qnum"></span><span class="chip t1" id="qtier"></span><span id="qisle"></span><span id="qstreak"></span><span class="lives" id="qlives" role="img"></span><span class="clock" id="qclock">0:00</span></div>
   <div id="qtext"></div>
   <div id="guide">
     <svg class="bird" viewBox="0 0 64 64" aria-hidden="true"><circle cx="24" cy="34" r="20" fill="#1d2b36"/><path d="M14 46 q10 8 22 0 v6 q-11 6 -22 0z" fill="#fff3d6"/><circle cx="30" cy="27" r="6" fill="#fff"/><circle cx="31.5" cy="27" r="3" fill="#1d2b36"/><path d="M36 28 q18 -4 26 10 q-14 -2 -26 -2z" fill="#ffb238"/><path d="M36 24 q12 -10 22 -2 q-10 0 -22 6z" fill="#e2412f"/></svg>
@@ -127,19 +133,85 @@
   <h3 id="fbhead"></h3>
   <p id="fbwhy"></p>
   <ol id="fbsteps"></ol>
+  <p class="fbnote" id="fbnote"></p>
   <div class="fbrow"><span class="hint">Press Enter or click Next. Press H for a hint.</span><button class="next" id="nextBtn">Next</button></div>
+</section>
+
+<section id="bonus" class="hidden" aria-live="polite">
+  <div class="banner">
+    <small>Bonus round</small>
+    <h2>Beat the clock!</h2>
+    <p>3 quick questions in 60 seconds. Each right answer is worth 15 points. No lives to lose here.</p>
+    <div class="btns"><button class="ghost" id="bonusSkip" type="button">Skip</button><button class="next" id="bonusGo" type="button">Start the bonus</button></div>
+  </div>
 </section>
 
 <section id="result" class="hidden">
   <div class="card">
     <h2 id="rtitle">Island cleared!</h2>
     <div id="rstars"></div>
+    <div id="rmedal" class="medal big"></div>
     <div id="rstats" class="rstats"></div>
     <p id="rtext"></p>
     <p id="rbest"></p>
+    <div id="runlock" class="unlock hidden"></div>
+    <button class="chestbtn hidden" id="chestBtn" type="button"><span class="mini" aria-hidden="true"></span><span id="chestLabel">Open your chest</span></button>
+    <button class="review hidden" id="reviewBtn" type="button">Review my mistakes</button>
     <div class="btns"><button class="ghost" id="againBtn">Play again</button><button class="next" id="homeBtn">Back to the map</button></div>
     <p id="savenote"></p>
     <button class="ghost hidden" id="retryBtn">Try saving again</button>
+  </div>
+</section>
+
+<section id="chest" class="hidden" aria-live="polite">
+  <div class="chestwrap">
+    <div class="rays" aria-hidden="true"></div>
+    <div class="box" id="chestBox" aria-hidden="true"><div class="lid"><i></i></div><div class="base"><i></i><b></b></div></div>
+    <p class="chesttitle" id="chestTitle">Tap the chest to open it!</p>
+    <div class="loot" id="chestLoot"></div>
+    <p class="err" id="chestErr" role="alert"></p>
+    <button class="next hidden" id="chestDone" type="button">Collect</button>
+  </div>
+  <div class="flash" id="chestFlash"></div>
+</section>
+
+<section id="review" class="hidden overlay" aria-labelledby="rvCount">
+  <div class="card rv">
+    <div class="rvhead"><div><small id="rvTopic"></small><h2 id="rvCount">Mistake 1</h2></div><button class="ghost" id="rvClose" type="button">Close</button></div>
+    <p class="rvq" id="rvQ"></p>
+    <div class="rvans">
+      <div class="mine"><small>Your answer</small><b id="rvMine"></b></div>
+      <div class="right"><small>Right answer</small><b id="rvRight"></b></div>
+    </div>
+    <p class="rvwhy" id="rvWhy"></p>
+    <h3>How to solve it</h3>
+    <ol class="rvsteps" id="rvSteps"></ol>
+    <p class="rvtip" id="rvTip"></p>
+    <button class="linkbtn" id="rvExBtn" type="button">Show a worked example</button>
+    <div class="rvex hidden" id="rvEx">
+      <p><b>Another one like it:</b> <span id="rvExQ"></span></p>
+      <ol id="rvExSteps"></ol>
+      <p class="rvexa" id="rvExA"></p>
+    </div>
+    <div class="btns"><button class="ghost" id="rvBack" type="button">Back</button><button class="next" id="rvNext" type="button">Next</button></div>
+    <p class="muted small">Reviewing does not change your score.</p>
+  </div>
+</section>
+
+<section id="wardrobe" class="hidden" aria-labelledby="wTitle">
+  <div class="card wpanel">
+    <div class="whead"><h2 id="wTitle">Wardrobe</h2><span class="wcoins"><span class="ic coin" aria-hidden="true">c</span><b id="wCoins">0</b> coins</span></div>
+    <p class="muted" id="wIntro"></p>
+    <p class="muted hidden" id="wNo3D">The 3D preview can't run on this computer, but your choices still save.</p>
+    <div class="wgender"><label for="wGender">I am</label>
+      <select id="wGender"><option value="">Choose…</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option><option value="unsaid">Prefer not to say</option></select>
+      <small>Only used for your character's starting look.</small></div>
+    <div class="wtabs" role="tablist">
+      <button type="button" role="tab" data-tab="char">Characters</button><button type="button" role="tab" data-tab="look">Look</button><button type="button" role="tab" data-tab="clothes">Clothes</button><button type="button" role="tab" data-tab="shop">Shop</button>
+    </div>
+    <div id="wBody" class="wbody"></div>
+    <div class="err" id="wErr" role="alert"></div>
+    <div class="btns"><button class="ghost" id="wRandom" type="button">Surprise me</button><button class="ghost" id="wCancel" type="button">Cancel</button><button class="next" id="wSave" type="button">Save my look</button></div>
   </div>
 </section>
 
@@ -154,6 +226,7 @@
 
 <script src="config.js"></script>
 <script src="js/questions.js"></script>
+<script src="js/avatar.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script src="js/backend.js"></script>
 <script src="js/music.js"></script>
