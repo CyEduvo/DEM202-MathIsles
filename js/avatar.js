@@ -35,24 +35,24 @@
   const HAIR = [
     { id: 'none', name: 'No hair', price: 0 }, { id: 'short', name: 'Short', price: 0 }, { id: 'spiky', name: 'Spiky', price: 0 },
     { id: 'bob', name: 'Bob', price: 0 }, { id: 'long', name: 'Long', price: 0 }, { id: 'bun', name: 'Top bun', price: 0 },
-    { id: 'curly', name: 'Curly', price: 40 }, { id: 'ponytail', name: 'Ponytail', price: 40 }, { id: 'mohawk', name: 'Mohawk', price: 60 }, { id: 'afro', name: 'Big curls', price: 60 }
+    { id: 'curly', name: 'Curly', price: 200 }, { id: 'ponytail', name: 'Ponytail', price: 200 }, { id: 'mohawk', name: 'Mohawk', price: 300 }, { id: 'afro', name: 'Big curls', price: 300 }
   ];
   const EYES = [
     { id: 'round', name: 'Round', price: 0 }, { id: 'happy', name: 'Happy', price: 0 }, { id: 'sleepy', name: 'Sleepy', price: 0 },
-    { id: 'wink', name: 'Wink', price: 30 }, { id: 'sparkle', name: 'Sparkle', price: 40 }, { id: 'heart', name: 'Hearts', price: 60 }, { id: 'shades', name: 'Sunglasses', price: 80 }
+    { id: 'wink', name: 'Wink', price: 150 }, { id: 'sparkle', name: 'Sparkle', price: 200 }, { id: 'heart', name: 'Hearts', price: 300 }, { id: 'shades', name: 'Sunglasses', price: 400 }
   ];
   const OUTFIT = [
     { id: 'aloha_red', name: 'Red aloha shirt', price: 0, hex: '#ff6b4a', trim: '#ffe14d' },
     { id: 'aloha_blue', name: 'Blue aloha shirt', price: 0, hex: '#3d7be0', trim: '#ffffff' },
     { id: 'tank', name: 'Green tank top', price: 0, hex: '#2fbf4a', trim: '#2fbf4a' },
-    { id: 'hoodie', name: 'Purple hoodie', price: 60, hex: '#8f5bd6', trim: '#d9c4ff' },
-    { id: 'vest', name: 'Life vest', price: 80, hex: '#ff9a1f', trim: '#fff3d6' },
-    { id: 'wetsuit', name: 'Surf wetsuit', price: 100, hex: '#1d2b36', trim: '#19c3c0' },
-    { id: 'hero', name: 'Hero suit and cape', price: 150, hex: '#e2412f', trim: '#ffd23f' }
+    { id: 'hoodie', name: 'Purple hoodie', price: 300, hex: '#8f5bd6', trim: '#d9c4ff' },
+    { id: 'vest', name: 'Life vest', price: 400, hex: '#ff9a1f', trim: '#fff3d6' },
+    { id: 'wetsuit', name: 'Surf wetsuit', price: 500, hex: '#1d2b36', trim: '#19c3c0' },
+    { id: 'hero', name: 'Hero suit and cape', price: 750, hex: '#e2412f', trim: '#ffd23f' }
   ];
   const HAT = [
-    { id: 'none', name: 'No hat', price: 0 }, { id: 'straw', name: 'Straw hat', price: 40 }, { id: 'cap', name: 'Sports cap', price: 50 },
-    { id: 'flowers', name: 'Flower crown', price: 70 }, { id: 'pirate', name: 'Pirate hat', price: 120 }, { id: 'crown', name: 'Golden crown', price: 250 }
+    { id: 'none', name: 'No hat', price: 0 }, { id: 'straw', name: 'Straw hat', price: 200 }, { id: 'cap', name: 'Sports cap', price: 250 },
+    { id: 'flowers', name: 'Flower crown', price: 350 }, { id: 'pirate', name: 'Pirate hat', price: 600 }, { id: 'crown', name: 'Golden crown', price: 1250 }
   ];
   const GENDERS = [
     { id: 'male', name: 'Male' }, { id: 'female', name: 'Female' }, { id: 'other', name: 'Other' }, { id: 'unsaid', name: 'Prefer not to say' }

@@ -28,9 +28,9 @@ There are 75 kinds of question. Numbers are random every game, and no question r
 - **25 questions per island**, planned as 10 easy, 8 medium and 7 hard. Three right in a row moves the student up a level, two wrong in a row moves them down, and students who already score well on a topic start a little higher. It never goes below easy.
 - **3 lives and a checkpoint every 5 questions.** A wrong answer costs a life. Losing all three sends the student back to the last checkpoint with new questions, so guessing doesn't get them through. Lives refill at each checkpoint.
 - **A timer for each island.** Finishing with at least half right earns a gold, silver or bronze medal for speed (gold under 11:40, silver under 17:55, bronze under 26:15).
-- **A bonus round** of 3 quick questions in 60 seconds, worth 15 points each.
-- **A treasure chest** after every game: wooden, bronze, silver or gold by stars. It holds coins, points and sometimes a wardrobe item.
-- **Coins** come from right answers, medals and chests, and buy hats, outfits, hair styles and eyes in the shop.
+- **A bonus round** of 3 quick questions in 60 seconds, worth 15 coins each.
+- **A treasure chest** after every game: wooden, bronze, silver or gold by stars. It holds coins and sometimes a wardrobe item.
+- **Coins** are the only currency. A right answer earns 10 coins (5 with a hint) plus up to 10 more for a streak, a speed medal adds 75, 40 or 15, and chests add more. Coins buy hats, outfits, hair styles and eyes in the shop (150 to 1,250 coins).
 - **Characters:** every student starts as the Island Explorer. Getting all 25 right on an island without losing a life wins that island's character (a turtle, crab, frog, parrot, monkey, bear, robot and dragon).
 - **Review:** after each game, students can step through every question they got wrong: their answer, the right answer, the method and a fresh worked example. It changes nothing in their score.
 
@@ -81,7 +81,7 @@ If a student forgets their password, delete their user in Supabase (**Authentica
 - Students see only their own results. The database rules enforce this, not the game.
 - Only accounts listed in the `lecturers` table can see the whole class.
 - Anyone with the address can open the game itself, because GitHub Pages sites are public. Without the class code, they can't save anything.
-- Points, coins, medals, chests, unlocks and purchases are worked out in the database (`finish_run`, `open_chest`, `buy_item`, `save_avatar`), not trusted from the game. The database checks that a game was started first, took a believable time, has 25 main answers that match the island, and can be saved only once. Students can't write to the score, coin or wardrobe tables directly.
+- Coins, medals, chests, unlocks and purchases are worked out in the database (`finish_run`, `open_chest`, `buy_item`, `save_avatar`), not trusted from the game. The database checks that a game was started first, took a believable time, has 25 main answers that match the island, and can be saved only once. Students can't write to the score, coin or wardrobe tables directly.
 - What the database can't check is whether each answer was really right, because the questions are made in the browser. A determined student who reads the game's code could still claim right answers. Treat the dashboard as practice data, not as a formal assessment.
 - Names are shown as plain text everywhere, and the database strips `<` and `>` from them. When you copy the table to Excel, names that start with `=`, `+`, `-` or `@` get a `'` in front so they can't run as formulas.
 

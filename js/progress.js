@@ -128,7 +128,7 @@ window.Progress = (() => {
     const t = totals(rec);
     const vals = TOPICS.map(x => topicPct(rec, x.id));
     box.append(
-      tiles([[t.stars + ' / 24', 'stars'], [t.points, 'points'], [t.coins, 'coins'], [t.chars + ' / 9', 'characters'], [t.answered, 'questions answered'], [t.acc === null ? '—' : t.acc + '%', 'right overall']]),
+      tiles([[t.stars + ' / 24', 'stars'], [t.coins, 'coins'], [t.chars + ' / 9', 'characters'], [t.answered, 'questions answered'], [t.acc === null ? '—' : t.acc + '%', 'right overall']]),
       el('div', { class: 'two' }, [
         el('div', { class: 'panel' }, [el('h3', { text: 'Your topic strengths' }), radar([{ vals, counts: TOPICS.map(x => topicCount(rec, x.id)), label: 'You', color: '#ff6b4a' }]), el('p', { class: 'muted', text: 'Each point shows the percentage you got right on that day’s topic. A bigger shape means stronger.' })]),
         el('div', { class: 'panel' }, [el('h3', { text: 'Islands' }), islandBars(rec)])
@@ -195,15 +195,15 @@ window.Progress = (() => {
     const q = (state.search || '').toLowerCase();
     const list = all.filter(x => !q || (x.r.name || '').toLowerCase().includes(q) || x.r.sid.toLowerCase().includes(q));
     const sortKey = state.sort || 'stars';
-    list.sort((a, b) => sortKey === 'name' ? (a.r.name || '').localeCompare(b.r.name || '') : sortKey === 'acc' ? (a.t.acc ?? -1) - (b.t.acc ?? -1) : sortKey === 'recent' ? (b.r.updated || 0) - (a.r.updated || 0) : b.t.stars - a.t.stars || b.t.points - a.t.points);
+    list.sort((a, b) => sortKey === 'name' ? (a.r.name || '').localeCompare(b.r.name || '') : sortKey === 'acc' ? (a.t.acc ?? -1) - (b.t.acc ?? -1) : sortKey === 'recent' ? (b.r.updated || 0) - (a.r.updated || 0) : b.t.stars - a.t.stars || b.t.coins - a.t.coins);
     const table = el('table', { class: 'stack' });
-    const HEADS = ['Student', 'ID', 'Stars', 'Points', 'Coins', 'Right', 'Answered', 'Hints', 'Weakest topic', 'Last played'];
+    const HEADS = ['Student', 'ID', 'Stars', 'Coins', 'Right', 'Answered', 'Hints', 'Weakest topic', 'Last played'];
     table.append(el('tr', {}, HEADS.map(h => el('th', { text: h }))));
-    if (!list.length) table.append(el('tr', {}, el('td', { colspan: 10, text: n ? 'No student matches that search.' : 'No scores yet.' })));
+    if (!list.length) table.append(el('tr', {}, el('td', { colspan: 9, text: n ? 'No student matches that search.' : 'No scores yet.' })));
     list.forEach(x => {
       const w = weakestTopic(x.r);
       const tr = el('tr', { class: 'pick' + (state.sel === x.r.sid ? ' sel' : ''), tabindex: 0, onclick: () => state.onSelect(x.r.sid), onkeydown: e => { if (e.key === 'Enter') state.onSelect(x.r.sid); } },
-        [x.r.name || '', x.r.sid, x.t.stars, x.t.points, x.t.coins, x.t.acc === null ? '—' : x.t.acc + '%', x.t.answered, x.t.hints, w ? `${w.name} (${w.p}%)` : '—', when(x.r.updated)].map((c, k) => el('td', { text: String(c), 'data-l': HEADS[k] })));
+        [x.r.name || '', x.r.sid, x.t.stars, x.t.coins, x.t.acc === null ? '—' : x.t.acc + '%', x.t.answered, x.t.hints, w ? `${w.name} (${w.p}%)` : '—', when(x.r.updated)].map((c, k) => el('td', { text: String(c), 'data-l': HEADS[k] })));
       table.append(tr);
     });
     box.append(el('div', { class: 'panel' }, [
@@ -224,7 +224,7 @@ window.Progress = (() => {
       detail.append(
         el('h2', { class: 'sname', text: `${cur.name || ''} · ${cur.sid}` }),
         tiles([[t.stars + ' / 24', 'stars'], [t.acc === null ? '—' : t.acc + '%', 'right overall'], [t.answered, 'questions answered'], [t.hints, 'hints used'], [t.coins, 'coins'], [t.chars + ' / 9', 'characters']]),
-        el('p', { class: 'muted', text: `${t.games} games finished · ${t.points} points · last played ${when(cur.updated)}` }),
+        el('p', { class: 'muted', text: `${t.games} games finished · last played ${when(cur.updated)}` }),
         el('div', { class: 'two' }, [
           el('div', {}, [radar([{ ...clsSeries, label: 'Class average', dash: true }, { vals: TOPICS.map(x => topicPct(cur, x.id)), counts: TOPICS.map(x => topicCount(cur, x.id)), label: cur.name || cur.sid, color: '#ff6b4a' }]), legend([['#ff6b4a', cur.name || cur.sid], ['#19a3c0', 'Class average', true]])]),
           el('div', {}, [islandBars(cur)])
@@ -238,9 +238,9 @@ window.Progress = (() => {
   function tableText(rows) {
     // a name that starts with = + - or @ could run as a formula when pasted into Excel, so it gets a ' in front
     const safe = v => { v = String(v ?? '').replace(/[\t\r\n]/g, ' '); return /^[=+\-@]/.test(v) ? "'" + v : v; };
-    const head = ['Student', 'ID', 'Total stars', 'Points', 'Coins', '% right', 'Questions answered', 'Hints used', ...TOPICS.map((t, i) => SHORT[i] + ' % right'), ...ISL.map(i => i.name + ' best'), 'Last played'];
+    const head = ['Student', 'ID', 'Total stars', 'Coins', '% right', 'Questions answered', 'Hints used', ...TOPICS.map((t, i) => SHORT[i] + ' % right'), ...ISL.map(i => i.name + ' best'), 'Last played'];
     const lines = [head.join('\t')];
-    rows.forEach(r => { const t = totals(r); lines.push([safe(r.name), safe(r.sid), t.stars, t.points, t.coins, t.acc ?? '', t.answered, t.hints, ...TOPICS.map(x => topicPct(r, x.id) ?? ''), ...ISL.map(i => ((r.islands || {})[i.id] || {}).best ?? ''), when(r.updated)].join('\t')); });
+    rows.forEach(r => { const t = totals(r); lines.push([safe(r.name), safe(r.sid), t.stars, t.coins, t.acc ?? '', t.answered, t.hints, ...TOPICS.map(x => topicPct(r, x.id) ?? ''), ...ISL.map(i => ((r.islands || {})[i.id] || {}).best ?? ''), when(r.updated)].join('\t')); });
     return lines.join('\n');
   }
 

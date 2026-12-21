@@ -177,6 +177,20 @@ create table if not exists public.student_state (
   updated_at timestamptz not null default now()
 );
 
+-- One currency (coins), converted once per student. Before this, 5 points made 1 coin and shop prices
+-- were 5 times smaller, so coins are multiplied by 5. Points from games played before coins existed
+-- (games with no chest) become coins one for one.
+alter table public.student_state add column if not exists one_currency boolean not null default false;
+alter table public.student_state alter column one_currency set default true;
+update public.student_state s
+   set coins = s.coins * 5 + coalesce((select sum(r.points) from public.runs r where r.user_id = s.user_id and r.chest is null), 0),
+       one_currency = true
+ where not s.one_currency;
+insert into public.student_state (user_id, coins, one_currency)
+select r.user_id, coalesce(sum(r.points), 0), true from public.runs r
+where not exists (select 1 from public.student_state s where s.user_id = r.user_id)
+group by r.user_id;
+
 -- everything a student can wear: free (price 0), shop items (price > 0) and characters won on an island (unlock)
 create table if not exists public.items (
   id text primary key,
@@ -216,10 +230,10 @@ insert into public.items (id, slot, price, unlock) values
   ('hair:bob', 'hair', 0, null),
   ('hair:long', 'hair', 0, null),
   ('hair:bun', 'hair', 0, null),
-  ('hair:curly', 'hair', 40, null),
-  ('hair:ponytail', 'hair', 40, null),
-  ('hair:mohawk', 'hair', 60, null),
-  ('hair:afro', 'hair', 60, null),
+  ('hair:curly', 'hair', 200, null),
+  ('hair:ponytail', 'hair', 200, null),
+  ('hair:mohawk', 'hair', 300, null),
+  ('hair:afro', 'hair', 300, null),
   ('hairColor:h1', 'hairColor', 0, null),
   ('hairColor:h2', 'hairColor', 0, null),
   ('hairColor:h3', 'hairColor', 0, null),
@@ -231,23 +245,23 @@ insert into public.items (id, slot, price, unlock) values
   ('eyes:round', 'eyes', 0, null),
   ('eyes:happy', 'eyes', 0, null),
   ('eyes:sleepy', 'eyes', 0, null),
-  ('eyes:wink', 'eyes', 30, null),
-  ('eyes:sparkle', 'eyes', 40, null),
-  ('eyes:heart', 'eyes', 60, null),
-  ('eyes:shades', 'eyes', 80, null),
+  ('eyes:wink', 'eyes', 150, null),
+  ('eyes:sparkle', 'eyes', 200, null),
+  ('eyes:heart', 'eyes', 300, null),
+  ('eyes:shades', 'eyes', 400, null),
   ('outfit:aloha_red', 'outfit', 0, null),
   ('outfit:aloha_blue', 'outfit', 0, null),
   ('outfit:tank', 'outfit', 0, null),
-  ('outfit:hoodie', 'outfit', 60, null),
-  ('outfit:vest', 'outfit', 80, null),
-  ('outfit:wetsuit', 'outfit', 100, null),
-  ('outfit:hero', 'outfit', 150, null),
+  ('outfit:hoodie', 'outfit', 300, null),
+  ('outfit:vest', 'outfit', 400, null),
+  ('outfit:wetsuit', 'outfit', 500, null),
+  ('outfit:hero', 'outfit', 750, null),
   ('hat:none', 'hat', 0, null),
-  ('hat:straw', 'hat', 40, null),
-  ('hat:cap', 'hat', 50, null),
-  ('hat:flowers', 'hat', 70, null),
-  ('hat:pirate', 'hat', 120, null),
-  ('hat:crown', 'hat', 250, null)
+  ('hat:straw', 'hat', 200, null),
+  ('hat:cap', 'hat', 250, null),
+  ('hat:flowers', 'hat', 350, null),
+  ('hat:pirate', 'hat', 600, null),
+  ('hat:crown', 'hat', 1250, null)
 on conflict (id) do update set slot = excluded.slot, price = excluded.price, unlock = excluded.unlock;
 
 -- a game must be started here first, so the database knows how long it really took
@@ -356,7 +370,8 @@ begin
   if v_stars >= 1 then   -- medals for speed need at least half right
     v_medal := case when v_elapsed <= v_core * 25 + 75 then 'gold' when v_elapsed <= v_core * 40 + 75 then 'silver' when v_elapsed <= v_core * 60 + 75 then 'bronze' else null end;
   end if;
-  v_coins := v_points / 5 + case v_medal when 'gold' then 15 when 'silver' then 8 when 'bronze' then 3 else 0 end;
+  -- coins are the only currency: every coin from answers, plus a coin bonus for a speed medal
+  v_coins := v_points + case v_medal when 'gold' then 75 when 'silver' then 40 when 'bronze' then 15 else 0 end;
   v_chest := case v_stars when 3 then 'gold' when 2 then 'silver' when 1 then 'bronze' else 'wood' end;   -- every finished game earns one chest
 
   insert into public.runs (user_id, island, right_count, total, points, hints, seconds, coins, medal, bonus_right, lost_count, chest)
@@ -394,7 +409,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
-declare r public.runs%rowtype; st public.student_state%rowtype; v_coins int; v_points int; v_max int; v_chance numeric; v_item text;
+declare r public.runs%rowtype; st public.student_state%rowtype; v_coins int; v_max int; v_chance numeric; v_item text;
 begin
   if auth.uid() is null then raise exception 'Not signed in'; end if;
   select * into r from public.runs where id = p_run and user_id = auth.uid() for update;
@@ -402,10 +417,10 @@ begin
   if r.chest_opened then raise exception 'This chest is already open.'; end if;
   if r.created_at < now() - interval '1 day' then raise exception 'This chest has washed away. Play again for a new one.'; end if;
   case r.chest
-    when 'gold' then v_coins := 35 + floor(random() * 26)::int; v_points := 30; v_max := 250; v_chance := 1;
-    when 'silver' then v_coins := 20 + floor(random() * 16)::int; v_points := 20; v_max := 120; v_chance := 0.5;
-    when 'bronze' then v_coins := 10 + floor(random() * 11)::int; v_points := 10; v_max := 60; v_chance := 0.25;
-    else v_coins := 5 + floor(random() * 6)::int; v_points := 5; v_max := 0; v_chance := 0;
+    when 'gold' then v_coins := 175 + floor(random() * 126)::int; v_max := 1250; v_chance := 1;
+    when 'silver' then v_coins := 100 + floor(random() * 76)::int; v_max := 600; v_chance := 0.5;
+    when 'bronze' then v_coins := 50 + floor(random() * 51)::int; v_max := 300; v_chance := 0.25;
+    else v_coins := 25 + floor(random() * 26)::int; v_max := 0; v_chance := 0;
   end case;
   insert into public.student_state (user_id) values (auth.uid()) on conflict (user_id) do nothing;
   select * into st from public.student_state where user_id = auth.uid() for update;
@@ -415,10 +430,10 @@ begin
   update public.student_state
      set coins = coins + v_coins, owned = case when v_item is null then owned else owned || v_item end, updated_at = now()
    where user_id = auth.uid() returning * into st;
-  update public.runs set chest_opened = true, points = least(1000, points + v_points),
-         chest_reward = jsonb_build_object('coins', v_coins, 'points', v_points, 'item', v_item)
+  update public.runs set chest_opened = true, coins = coins + v_coins,
+         chest_reward = jsonb_build_object('coins', v_coins, 'item', v_item)
    where id = p_run;
-  return jsonb_build_object('tier', r.chest, 'coins', v_coins, 'points', v_points, 'item', v_item, 'balance', st.coins, 'owned', to_jsonb(st.owned));
+  return jsonb_build_object('tier', r.chest, 'coins', v_coins, 'item', v_item, 'balance', st.coins, 'owned', to_jsonb(st.owned));
 end;
 $$;
 

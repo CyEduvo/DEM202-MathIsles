@@ -119,7 +119,6 @@
     const r = rec();
     $('who').textContent = r.name + ' · ' + sid;
     $('starCount').textContent = totalStars(r) + ' / ' + ISL.length * 3;
-    countTo($('pointCount'), r.points || 0);
     countTo($('coinCount'), r.coins || 0);
     $('jlist').innerHTML = ISL.map((isl, i) => {
       const s = (r.islands[isl.id] || {}).stars || 0;
@@ -1211,7 +1210,7 @@
     run.outOfLives = out;
     [...$('answers').children].forEach((b, j) => { b.disabled = true; if (j === rightK) b.classList.add('right'); else if (j === k) b.classList.add('wrong'); });
     const showFb = () => { feedback(q, o); };
-    if (!has3D) { sfx(o.ok ? 'right' : 'wrong'); if (o.ok) hudPop('+' + gained, 'good'); else hudPop(out ? 'Out of lives!' : '−1 life', 'bad'); showFb(); return; }
+    if (!has3D) { sfx(o.ok ? 'right' : 'wrong'); if (o.ok) hudPop('+' + gained + ' coins', 'good'); else hudPop(out ? 'Out of lives!' : '−1 life', 'bad'); showFb(); return; }
     const st = stonesNow[k];
     const dest = new THREE.Vector3(st.position.x, 0.4, st.position.z);
     run.standX[run.qi] = o.ok ? st.position.x : stonesNow[rightK].position.x;
@@ -1223,7 +1222,7 @@
         shellPop(new THREE.Vector3(dest.x, 2.2, dest.z));
         popText(runScene, '+' + gained, new THREE.Vector3(dest.x, 3.4, dest.z), '#ffd23f', '#7a4b00', 0.7, 1);
         if (run.streak >= 3) setTimeout(() => popText(runScene, `${run.streak} in a row!`, new THREE.Vector3(dest.x, 4.3, dest.z), '#ffffff', '#ff4f8b', 1, 1.3), 250);
-        hudPop('+' + gained, 'good');
+        hudPop('+' + gained + ' coins', 'good');
         stonesNow.forEach((s, j) => { if (j !== k) { const y0 = s.position.y; tween(0.7, t => { s.position.y = y0 - 2.5 * t; }, () => dropObj(s)); } });
         st.children[1].material.emissiveIntensity = 0.8;
         showFb();
@@ -1326,7 +1325,7 @@
     fb.className = 'card ' + (o.ok ? 'good' : 'bad');
     const right = q.opts.find(x => x.ok).t;
     $('fbhead').textContent = o.ok ? pick(['Correct!', 'Nice jump!', 'Well done!', 'Spot on!', 'Shell collected!']) : run.outOfLives ? 'Out of lives!' : 'Chomp! Not quite.';
-    $('fbwhy').textContent = o.ok ? `The answer is ${right}.${q.hinted ? ' You used a hint, so this one earns 5 points.' : ''} Here is the method:` : `${o.why} The answer is ${right}.`;
+    $('fbwhy').textContent = o.ok ? `The answer is ${right}.${q.hinted ? ' You used a hint, so this one earns 5 coins.' : ''} Here is the method:` : `${o.why} The answer is ${right}.`;
     const ol = $('fbsteps'); ol.innerHTML = '';
     q.steps.forEach(s => { const li = document.createElement('li'); li.textContent = s; ol.appendChild(li); });
     $('answers').classList.add('hidden');
@@ -1443,7 +1442,7 @@
     if (o.ok) {
       sfx('right'); hudPop('+15', 'good');
       if (has3D && explorer) { emit(runScene, 'sparkle', explorer.position.clone().setY(1.6)); popText(runScene, '+15', explorer.position.clone().setY(3.2), '#ffd23f', '#7a4b00', 0.7, 0.9); }
-      $('guideText').textContent = 'Yes! +15 points.';
+      $('guideText').textContent = 'Yes! +15 coins.';
     } else {
       sfx('wrong');
       if (has3D && explorer) { ripple(runScene, explorer.position, 0.8); shake = 0.2; }
@@ -1499,7 +1498,7 @@
     md.className = 'medal big ' + (res.medal || 'none');
     md.textContent = res.medal ? `${MEDAL_NAME[res.medal]} medal · ${fmtTime(res.seconds)}` : `Time ${fmtTime(res.seconds)}${stars ? '' : ' · get half right for a speed medal'}`;
     $('rstats').innerHTML = '';
-    [[`${res.right}/${n}`, 'right'], ['+' + res.points, 'points'], ['+' + res.coins, 'coins'], [`${res.bonus_right}/${B.rules.bonusCount}`, 'bonus']].forEach(([v, l], j) => {
+    [[`${res.right}/${n}`, 'right'], ['+' + res.coins, 'coins'], [`${res.bonus_right}/${B.rules.bonusCount}`, 'bonus'], [fmtTime(res.seconds), 'time']].forEach(([v, l], j) => {
       const d = document.createElement('div'); d.style.animationDelay = (0.9 + j * 0.12) + 's';
       const b = document.createElement('b'); b.textContent = v; const sm = document.createElement('small'); sm.textContent = l;
       d.append(b, sm); $('rstats').appendChild(d);
@@ -1536,7 +1535,6 @@
     r.islands[id] = { best: Math.max(prev.best, res.right), stars: Math.max(prev.stars, res.stars), plays: (prev.plays || 0) + 1, of: res.total,
       medal: res.medal && (!prev.medal || order.indexOf(res.medal) < order.indexOf(prev.medal)) ? res.medal : prev.medal,
       time: res.stars >= 1 && (!prev.time || res.seconds < prev.time) ? res.seconds : prev.time };
-    r.points = (r.points || 0) + res.points;
     r.hints = (r.hints || 0) + res.hints;
     pending.rows.forEach(a => {
       if (a.bonus) return;
@@ -1778,7 +1776,7 @@
         else { b.className = 'buy'; b.textContent = `Buy · ${it.price}`; b.disabled = (r.coins || 0) < it.price || ward.busy; b.title = (r.coins || 0) < it.price ? `You need ${it.price - (r.coins || 0)} more coins` : ''; b.addEventListener('click', () => buy(it)); }
         row.append(t, b); list.appendChild(row);
       });
-      const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Earn coins by getting answers right, finishing islands fast and doing well in bonus rounds.';
+      const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Earn coins by getting answers right, finishing islands fast, doing well in bonus rounds and opening chests.';
       body.append(p, list);
     }
   }
@@ -1832,11 +1830,11 @@
     b.classList.remove('hidden');
   }
   function localChest(tier) {   // preview mode: the same kind of reward, kept on this screen only
-    const r = rec(), R = { wood: [5, 6, 5, 0, 0], bronze: [10, 11, 10, 60, 0.25], silver: [20, 16, 20, 120, 0.5], gold: [35, 26, 30, 250, 1] }[tier];
+    const r = rec(), R = { wood: [25, 26, 0, 0], bronze: [50, 51, 300, 0.25], silver: [100, 76, 600, 0.5], gold: [175, 126, 1250, 1] }[tier];
     const coins = R[0] + Math.floor(Math.random() * R[1]);
     let item = null;
-    if (Math.random() < R[4]) { const pool = AVATAR.shopItems().filter(it => it.price <= R[3] && !(r.owned || []).includes(it.key)); if (pool.length) item = pick(pool).key; }
-    return { tier, coins, points: R[2], item, balance: (r.coins || 0) + coins, owned: item ? (r.owned || []).concat(item) : (r.owned || []) };
+    if (Math.random() < R[3]) { const pool = AVATAR.shopItems().filter(it => it.price <= R[2] && !(r.owned || []).includes(it.key)); if (pool.length) item = pick(pool).key; }
+    return { tier, coins, item, balance: (r.coins || 0) + coins, owned: item ? (r.owned || []).concat(item) : (r.owned || []) };
   }
   function openChestUI() {
     if (!chest || chest.opened) return;
@@ -1872,11 +1870,9 @@
     const loot = $('chestLoot');
     const card = (big, small, cls, delay) => { const d = document.createElement('div'); if (cls) d.className = cls; d.style.animationDelay = delay + 's'; const b = document.createElement('b'); b.textContent = big; const s2 = document.createElement('small'); s2.textContent = small; d.append(b, s2); loot.appendChild(d); };
     card('+' + res.coins, 'coins', '', 0.25);
-    card('+' + res.points, 'points', '', 0.4);
     if (res.item) { const [slot, id] = res.item.split(':'); const it = AVATAR.find(slot, id); card(it ? it.name : res.item, 'new ' + (SLOT_LABEL[slot] || 'item').toLowerCase() + ' for your wardrobe', 'item', 0.6); }
     const r = rec();
-    r.coins = res.balance; r.owned = res.owned || r.owned; r.points = (r.points || 0) + (res.points || 0);
-    if (chest.runId == null) { const h = r.history[r.history.length - 1]; if (h) h.p = (h.p || 0) + res.points; }
+    r.coins = res.balance; r.owned = res.owned || r.owned;
     refreshAll();
     $('chestBtn').classList.add('hidden');
     setTimeout(() => { $('chestDone').textContent = res.item ? 'Collect and try it on' : 'Collect'; $('chestDone').classList.remove('hidden'); $('chestDone').focus({ preventScroll: true }); chest.item = res.item; }, reduce ? 0 : 900);

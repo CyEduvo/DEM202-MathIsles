@@ -40,7 +40,7 @@ window.Backend = (() => {
     bonusCount: 3, bonusSeconds: 60,
     medalLimits: island => { const n = rules.core(island); return { gold: n * 25 + 75, silver: n * 40 + 75, bronze: n * 60 + 75 }; },
     medalFor(island, seconds, stars) { if (stars < 1) return null; const L = rules.medalLimits(island); return seconds <= L.gold ? 'gold' : seconds <= L.silver ? 'silver' : seconds <= L.bronze ? 'bronze' : null; },
-    medalCoins: m => ({ gold: 15, silver: 8, bronze: 3 })[m] || 0,
+    medalCoins: m => ({ gold: 75, silver: 40, bronze: 15 })[m] || 0,
     score(island, answers, seconds) {
       let right = 0, streak = 0, points = 0, bonusRight = 0, hints = 0;
       answers.forEach(a => {
@@ -50,7 +50,7 @@ window.Backend = (() => {
         if (a.correct) { right++; streak++; points += a.hinted ? 5 : 10 + Math.min(10, 2 * (streak - 1)); } else streak = 0;
       });
       const total = rules.core(island), stars = starsFor(right, total), medal = rules.medalFor(island, seconds, stars);
-      return { right, total, points, bonus_right: bonusRight, hints, stars, medal, coins: Math.floor(points / 5) + rules.medalCoins(medal), seconds: Math.round(seconds) };
+      return { right, total, points, bonus_right: bonusRight, hints, stars, medal, coins: points + rules.medalCoins(medal), seconds: Math.round(seconds) };
     }
   };
   function buildRecord(p, runs, answers, state) {
