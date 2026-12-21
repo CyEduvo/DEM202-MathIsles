@@ -468,3 +468,45 @@ body:has(#login:not(.hidden)) #logoutBtn{display:none}
   .rb svg{width:20px;height:20px}
   #bar{padding-right:196px}
 }
+
+/* wardrobe: the header and the buttons always show; only the list in the middle scrolls */
+.wpanel>*{flex-shrink:0}
+.wpanel .wbody{flex:1 1 auto;min-height:0}
+.wtabs{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.wtabs button{padding:6px 4px;font-size:14px;min-height:38px;white-space:nowrap}
+.wfoot{display:flex;gap:8px;flex-wrap:nowrap;margin-top:8px}
+.wfoot button{white-space:nowrap;flex:1 1 0;min-width:0;padding-left:8px;padding-right:8px}
+.wfoot #wSave{flex:1.4 1 0}
+@media(max-width:520px){.wtabs{grid-template-columns:repeat(3,1fr)}}
+.wpanel{overflow:hidden}
+
+/* ---------- coins and stars: a drawn coin everywhere, swapped for a real 3D picture once the game has made one ---------- */
+.ic{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;vertical-align:-5px;flex-shrink:0}
+.ic.coin{background:radial-gradient(circle at 35% 30%,#fff2a8,#ffcf3a 45%,#d99a00);box-shadow:inset 0 -2px 0 #b77b00,inset 0 0 0 2px #ffe27a;color:#7a4b00;font-size:12px}
+html.icons3d .ic.coin,html.icons3d .ic.star{background:var(--ic-coin) center/118% no-repeat;box-shadow:none;color:transparent;font-size:0;width:26px;height:26px;margin:-2px 0}
+html.icons3d .ic.star{background-image:var(--ic-star)}
+/* top bar: wooden island buttons with little 3D pictures */
+#bar .ghost{display:inline-flex;align-items:center;gap:6px;background:linear-gradient(#dfa465,#b5733b);color:#fff8e8;border:2px solid #7a4720;box-shadow:0 4px 0 #7a4720,0 8px 14px rgba(5,40,52,.25);text-shadow:0 1px 0 rgba(0,0,0,.3);font-family:"Lilita One",sans-serif;font-weight:400;font-size:17px;letter-spacing:.3px;transition:transform .12s ease}
+#bar .ghost:hover{background:linear-gradient(#e9b277,#c07d43);transform:translateY(-2px)}
+#bar .ghost:not(:disabled):active{transform:translateY(3px);box-shadow:0 1px 0 #7a4720}
+#wardBtn{--bi:var(--ic-me,none)}#progressBtn{--bi:var(--ic-trophy,none)}#mapBtn{--bi:var(--ic-island,none)}
+html.icons3d #wardBtn::before,html.icons3d #progressBtn::before,html.icons3d #mapBtn::before{content:"";width:30px;height:30px;margin:-8px 0 -8px -6px;background:var(--bi) center/contain no-repeat;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+html.icons3d #wardBtn::before{border-radius:50%;background-color:#bfeffd;background-size:cover;border:2px solid #fff8e8}
+html.icons3d .pill.who::before{content:"";width:32px;height:32px;margin:-6px 0 -6px -10px;border-radius:50%;background:#bfeffd var(--ic-me,none) center/cover no-repeat;border:2px solid #fff;flex-shrink:0}
+
+/* ---------- the 3D chest: the scene shows through, the words sit above and below it ---------- */
+#chest.three{background:radial-gradient(ellipse at 50% 45%,rgba(255,236,170,0) 40%,rgba(5,40,52,.45));place-items:stretch;padding:0;cursor:pointer}
+#chest.three .box,#chest.three .rays{display:none}
+#chest.three .chestwrap{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;padding:84px 16px 26px;gap:10px}
+#chest.three .loot{margin-top:auto}
+#chest.three #chestDone{cursor:pointer}
+.loot .lootcoins{display:flex;align-items:center;gap:10px;background:rgba(5,40,52,.6);padding:8px 20px 8px 12px;border-radius:999px;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.25);min-width:0;animation:lootIn .5s cubic-bezier(.2,1.6,.4,1) both}
+.loot .lootcoins .ic{width:40px;height:40px;font-size:20px}
+html.icons3d .loot .lootcoins .ic{width:46px;height:46px;margin:-6px 0}
+.loot .lootcoins b{display:inline;font-family:"Lilita One";font-weight:400;font-size:36px;color:#ffd23f;text-shadow:0 2px 0 #7a4b00}
+.loot .lootcoins small{color:#fff;font-weight:800;font-size:16px}
+.loot .lootitem{background:linear-gradient(#fff3c4,#ffe08a);border:3px solid #f2b600;border-radius:16px;padding:8px 18px;text-align:center}
+/* music button: waiting for the first tap */
+.rb.waiting{animation:musicWait 1.6s ease-in-out infinite}
+@keyframes musicWait{50%{box-shadow:0 4px 0 #05546a,0 0 0 7px rgba(255,210,63,.55)}}
+@media(prefers-reduced-motion:reduce){.rb.waiting{animation:none;outline:3px solid #ffd23f}}

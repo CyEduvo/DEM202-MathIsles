@@ -101,29 +101,38 @@
   // ---------------- music (the on/off choice lasts for this visit only) ----------------
   let musicWanted = true;
   const M = window.IslandMusic;
-  function musicLabel() { document.querySelectorAll('.musicBtn').forEach(b => { const t = musicWanted ? 'Music: on' : 'Music: off'; b.title = t; b.setAttribute('aria-label', t); b.classList.toggle('off', !musicWanted); b.setAttribute('aria-pressed', String(musicWanted)); }); }
+  let musicNow = 'off';
+  function musicLabel() {
+    document.querySelectorAll('.musicBtn').forEach(b => {
+      const t = !musicWanted ? 'Music: off' : musicNow === 'on' ? 'Music: on' : 'Music: on (tap anywhere to start it)';
+      b.title = t; b.setAttribute('aria-label', t);
+      b.classList.toggle('off', !musicWanted); b.classList.toggle('waiting', musicWanted && musicNow !== 'on');
+      b.setAttribute('aria-pressed', String(musicWanted));
+    });
+  }
   function musicOnGesture() { if (M && musicWanted) M.start(); }
   document.querySelectorAll('.musicBtn').forEach(b => b.addEventListener('click', e => {
-    e.preventDefault();
+    e.preventDefault(); e.stopPropagation();
     musicWanted = !musicWanted;
     if (M) { if (musicWanted) M.start(); else M.stop(); }
     musicLabel();
   }));
   if (!M || !M.supported) document.querySelectorAll('.musicBtn').forEach(b => b.classList.add('hidden'));
+  else { M.want(true); M.onState(s => { musicNow = s; musicLabel(); }); }
   musicLabel();
   const sfx = k => { if (M && musicWanted) M.sfx(k); };
 
   // ---------------- HUD and journey list ----------------
   const starHTML = (n, max = 3) => '★'.repeat(n) + '<i>' + '★'.repeat(max - n) + '</i>';
   const hex = c => '#' + c.toString(16).padStart(6, '0');
-  function countTo(el, to) { // the number rolls up instead of jumping
+  function countTo(el, to, dur = 700, fmt = v => v) { // the number rolls up instead of jumping
     if (!el) return;
     const from = +el.dataset.v || 0; el.dataset.v = to;
-    if (reduce || from === to || from > to) { el.textContent = to; return; }
-    const t0 = performance.now(), dur = 700;
-    const step = now => { const k = Math.min(1, (now - t0) / dur); el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+    if (reduce || from === to || from > to) { el.textContent = fmt(to); return; }
+    const t0 = performance.now();
+    const step = now => { const k = Math.min(1, (now - t0) / dur); el.textContent = fmt(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
-    el.parentElement.classList.remove('bump'); void el.parentElement.offsetWidth; el.parentElement.classList.add('bump');
+    if (el.parentElement) { el.parentElement.classList.remove('bump'); void el.parentElement.offsetWidth; el.parentElement.classList.add('bump'); }
   }
   function refreshAll() {
     if (!sid) return;
@@ -131,6 +140,7 @@
     // each part is filled on its own, so one missing piece can never leave the island list empty
     const safe = fn => { try { fn(); } catch (e) { console.error(e); } };
     safe(() => { $('who').textContent = r.name + ' · ' + sid; });
+    safe(() => { if (has3D) refreshPortrait(); });
     safe(() => { $('starCount').textContent = totalStars(r) + ' / ' + ISL.length * 3; });
     safe(() => countTo($('coinCount'), r.coins || 0));
     $('jlist').innerHTML = ISL.map((isl, i) => {
@@ -881,8 +891,84 @@
     renderer.domElement.addEventListener('click', onCanvasClick);
     renderer.domElement.addEventListener('mousemove', e => { setPointer(e); hoverDirty = true; });   // checked once per frame
     graphicsLabel();
+    try { makeIcons(); } catch (e) { /* the plain icons stay */ }
     requestAnimationFrame(loop);
   }
+
+  // ---------------- small 3D pictures for the top bar: a coin, a star, a trophy, an island and your own character ----------------
+  let iconRT = null, iconScene = null, iconCam = null, portraitKey = '';
+  function iconShot(obj, o = {}) {
+    const size = o.size || 192;
+    if (!iconScene) {
+      iconScene = new THREE.Scene();
+      iconScene.add(new THREE.HemisphereLight(0xffffff, 0x9a7a50, 1.0));
+      const d = new THREE.DirectionalLight(0xfff4e0, 0.85); d.position.set(2, 4, 5); iconScene.add(d);
+      const f = new THREE.DirectionalLight(0xffffff, 0.35); f.position.set(-3, 1, 4); iconScene.add(f);
+      iconCam = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
+    }
+    if (!iconRT || iconRT.width !== size) { if (iconRT) iconRT.dispose(); iconRT = new THREE.WebGLRenderTarget(size, size); }
+    iconScene.add(obj);
+    iconCam.position.set(0, (o.look || 0) + (o.up || 0), o.dist || 3); iconCam.lookAt(0, o.look || 0, 0);
+    const prevT = renderer.getRenderTarget(), prevA = renderer.getClearAlpha(), prevC = renderer.getClearColor(new THREE.Color());
+    renderer.setRenderTarget(iconRT); renderer.setClearColor(0x000000, 0); renderer.clear();
+    renderer.render(iconScene, iconCam);
+    const px = new Uint8Array(size * size * 4);
+    renderer.readRenderTargetPixels(iconRT, 0, 0, size, size, px);
+    renderer.setRenderTarget(prevT); renderer.setClearColor(prevC, prevA);
+    iconScene.remove(obj); disposeScene(obj);
+    const cv = document.createElement('canvas'); cv.width = cv.height = size;
+    const c = cv.getContext('2d'), img = c.createImageData(size, size);
+    for (let row = 0; row < size; row++) img.data.set(px.subarray((size - 1 - row) * size * 4, (size - row) * size * 4), row * size * 4);
+    c.putImageData(img, 0, 0);
+    return cv.toDataURL('image/png');
+  }
+  function starShape(r1, r2) { const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? r2 : r1, a = Math.PI / 2 + i * Math.PI / 5; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); } sh.closePath(); return sh; }
+  function makeIcons() {
+    const gold = o => new THREE.MeshStandardMaterial(Object.assign({ color: 0xffc928, metalness: 0.7, roughness: 0.28, emissive: 0x7a4b00, emissiveIntensity: 0.3 }, o));
+    const set = (name, url) => { if (url) document.documentElement.style.setProperty('--ic-' + name, `url("${url}")`); };
+    // coin
+    let g = new THREE.Group();
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.16, 40), gold()); disc.rotation.x = Math.PI / 2; g.add(disc);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.06, 10, 40), gold({ color: 0xffdf6a })); g.add(rim);
+    const st = new THREE.Mesh(new THREE.ExtrudeGeometry(starShape(0.34, 0.15), { depth: 0.05, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2 }), gold({ color: 0xffe27a })); st.position.z = 0.08; g.add(st);
+    g.rotation.set(0.15, -0.45, 0);
+    set('coin', iconShot(g, { dist: 3.1 }));
+    // star
+    g = new THREE.Group();
+    const s2 = new THREE.Mesh(new THREE.ExtrudeGeometry(starShape(0.66, 0.29), { depth: 0.16, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.06, bevelSegments: 3 }), gold({ color: 0xffd23f, metalness: 0.4 }));
+    s2.position.z = -0.08; g.add(s2); g.rotation.set(0.1, -0.4, 0.1);
+    set('star', iconShot(g, { dist: 3.4 }));
+    // trophy
+    g = new THREE.Group();
+    const cup = new THREE.Mesh(new THREE.LatheGeometry([[0.001, 0.1], [0.12, 0.12], [0.1, 0.25], [0.38, 0.45], [0.46, 0.95], [0.42, 0.95], [0.34, 0.5], [0.001, 0.4]].map(([x, y]) => new THREE.Vector2(x, y)), 28), gold({ side: THREE.DoubleSide }));
+    g.add(cup);
+    for (const sx of [-1, 1]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.045, 8, 16, Math.PI * 1.2), gold()); h.position.set(sx * 0.46, 0.68, 0); h.rotation.z = sx > 0 ? -Math.PI * 0.6 : Math.PI * 1.6 - Math.PI; g.add(h); }
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.4), new THREE.MeshStandardMaterial({ color: 0x6b3c1a, roughness: 0.6 })); base.position.y = 0.04; g.add(base);
+    g.rotation.y = -0.4; g.position.y = -0.5;
+    set('trophy', iconShot(g, { dist: 3.4, look: 0 }));
+    // island
+    g = new THREE.Group();
+    const sea = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.08, 32), new THREE.MeshStandardMaterial({ color: 0x19c3c0, roughness: 0.3 })); g.add(sea);
+    const sand = new THREE.Mesh(new THREE.SphereGeometry(0.55, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffd98a, roughness: 0.8 })); sand.scale.y = 0.45; g.add(sand);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.75, 8), new THREE.MeshStandardMaterial({ color: 0x8a5228 })); trunk.position.set(0.05, 0.55, 0); trunk.rotation.z = -0.2; g.add(trunk);
+    for (let i = 0; i < 6; i++) { const lf = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 6), new THREE.MeshStandardMaterial({ color: 0x2fbf4a, roughness: 0.6 })); const a = i / 6 * Math.PI * 2; lf.scale.set(1.3, 0.18, 0.45); lf.position.set(0.13 + Math.cos(a) * 0.2, 0.9, Math.sin(a) * 0.2); lf.rotation.set(0, -a, -0.35); g.add(lf); }
+    g.rotation.set(0.35, 0.3, 0); g.position.y = -0.3;
+    set('island', iconShot(g, { dist: 3.7 }));
+    document.documentElement.classList.add('icons3d');
+  }
+  function refreshPortrait() {   // your own character's face on the Wardrobe button and your name tag
+    if (!renderer || !window.AVATAR) return;
+    const r = rec(); if (!r) return;
+    const look = AVATAR.clean(r.avatar, r.gender), key = JSON.stringify(look);
+    if (key === portraitKey) return;
+    portraitKey = key;
+    try {
+      const g = AVATAR.build(THREE, look); g.rotation.y = Math.PI - 0.35;
+      const url = iconShot(g, { dist: 2.1, look: 1.5, up: 0.05, size: 160 });
+      if (url) document.documentElement.style.setProperty('--ic-me', `url("${url}")`);
+    } catch (e) { /* keep the old picture */ }
+  }
+
   function resize() {
     const w = $('stage').clientWidth, h = $('stage').clientHeight;
     if (!w || !h) return;
@@ -955,6 +1041,8 @@
       islandMeshes.forEach((g, i) => { const f = g.userData.flag; if (f && !reduce) f.rotation.y = Math.sin(time * 3 + i) * 0.25; });
       mapScene.children.forEach(c => { if (c.userData.cloud) { const a = Math.atan2(c.position.z, c.position.x) + c.userData.cloud * dt; const r = Math.hypot(c.position.x, c.position.z); c.position.x = Math.cos(a) * r; c.position.z = Math.sin(a) * r; } });
       placeTags();
+    } else if (chestScene && activeScene === chestScene) {
+      chestFrame(dt, time);
     } else if (wardScene && activeScene === wardScene) {
       wardrobeFrame(dt, time);
     } else if (activeScene === runScene && explorer) {
@@ -999,7 +1087,7 @@
   // ---------------- map tags ----------------
   function buildTags() {
     const box = $('tags');
-    box.innerHTML = '';
+    box.innerHTML = ''; tagBox.length = 0;
     if (!has3D || !sid || activeScene !== mapScene) return;
     const r = rec();
     ISL.forEach((isl, i) => {
@@ -1014,20 +1102,40 @@
     placeTags();
   }
   const v3 = has3D ? new THREE.Vector3() : null;
+  // Signs are placed over their islands, then nudged apart so none covers another.
+  const tagBox = [];
   function placeTags() {
     const tags = $('tags').children;
     if (!tags.length) return;
-    const w = stageSize.w, h = stageSize.h;
+    const w = stageSize.w, h = stageSize.h, list = [];
     ISL.forEach((isl, i) => {
       const el = tags[i]; if (!el) return;
       v3.copy(tagPos[i]); v3.y += islandMeshes[i].position.y;
       v3.project(camera);
-      const behind = v3.z > 1;
-      el.style.display = behind ? 'none' : '';
-      el.style.transform = `translate3d(${((v3.x + 1) / 2 * w).toFixed(1)}px,${((1 - v3.y) / 2 * h).toFixed(1)}px,0) translate(-50%,-100%)`;   // moves on the compositor, no layout
-      el.style.zIndex = String(Math.round((1 - v3.z) * 1000));
+      if (!tagBox[i] || !tagBox[i].w) tagBox[i] = { w: el.offsetWidth || 130, h: el.offsetHeight || 66 };
+      list.push({ el, i, x: (v3.x + 1) / 2 * w, y: (1 - v3.y) / 2 * h, z: v3.z, behind: v3.z > 1, bw: tagBox[i].w + 8, bh: tagBox[i].h + 6 });
     });
+    // nearer signs keep their place; farther ones move up out of the way (a few passes is enough for 8 signs)
+    const shown = list.filter(t => !t.behind).sort((p, q) => p.z - q.z);
+    for (let pass = 0; pass < 4; pass++) {
+      let moved = false;
+      for (let j = 1; j < shown.length; j++) for (let k = 0; k < j; k++) {
+        const A = shown[k], Bt = shown[j];
+        const ox = (A.bw + Bt.bw) / 2 - Math.abs(A.x - Bt.x), oy = (A.bh + Bt.bh) / 2 - Math.abs(A.y - Bt.y);
+        if (ox > 0 && oy > 0) {   // they overlap: slide the farther sign the shorter way
+          if (ox < oy * 0.8) Bt.x += (Bt.x >= A.x ? 1 : -1) * ox; else Bt.y = A.y - (A.bh + Bt.bh) / 2;
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    for (const t of list) {
+      t.el.style.display = t.behind ? 'none' : '';
+      t.el.style.transform = `translate3d(${t.x.toFixed(1)}px,${t.y.toFixed(1)}px,0) translate(-50%,-100%)`;   // moves on the compositor, no layout
+      t.el.style.zIndex = String(Math.round((1 - t.z) * 1000));
+    }
   }
+
 
   // ---------------- views ----------------
   function showMap() {
@@ -1671,9 +1779,11 @@
   // ---------------- wardrobe and shop ----------------
   // The student dresses their character here. Coins, purchases and unlocks are checked by the database;
   // this screen only shows them and asks for changes.
-  let wardScene = null, wardModel = null, wardDrag = null, wardSpin = 0.4;
+  let wardScene = null, wardModel = null, wardDrag = null, wardTurn = 0, wardIdle = 0;
   const ward = { draft: null, gender: null, tab: 'char', first: false, busy: false };
-  const SLOT_LABEL = { species: 'Character', skin: 'Skin', body: 'Colour', hair: 'Hair', hairColor: 'Hair colour', eyes: 'Eyes', outfit: 'Outfit', hat: 'Hat' };
+  const SLOT_LABEL = AVATAR.SLOT_NAMES;
+  const TAB_FOR = { species: 'char', skin: 'face', body: 'face', face: 'face', brows: 'face', eyes: 'face', eyeColor: 'face', mouth: 'face', cheeks: 'face', hair: 'hair', hairColor: 'hair', outfit: 'clothes', topColor: 'clothes', bottom: 'clothes', shoes: 'clothes', hat: 'extras', acc: 'extras' };
+  const SWATCH = { skin: 1, body: 1, hairColor: 1, eyeColor: 1, topColor: 1 };
 
   function buildWardScene() {
     wardScene = new THREE.Scene();
@@ -1684,21 +1794,21 @@
     stage.add(mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.08, 20), mat(0xff8a5b, { flatShading: false }), 0, 0.34, 0));
     stage.add(palm(-2.6, -1.6, 1.2, 0.2)); stage.add(palm(2.8, -2.2, 1, 0.2)); stage.add(flowerBush(2.1, 0.9, 0.2)); stage.add(torch(-2.0, 0.9, 0.2));
     wardScene.add(bake(stage));
+    const fill = new THREE.DirectionalLight(0xfff4e6, 0.55); fill.position.set(-2, 3, 10); wardScene.add(fill);   // a soft light from the front so faces read well
     const sun = wardScene.userData.sun;
     Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 }); sun.position.set(6, 12, 8); sun.target.position.set(0, 0, 0);
     sun.shadow.camera.updateProjectionMatrix();
     const cv = renderer.domElement;
-    cv.addEventListener('pointerdown', e => { if (activeScene === wardScene) wardDrag = { x: e.clientX, r: wardModel ? wardModel.rotation.y : 0 }; });
-    addEventListener('pointerup', () => { wardDrag = null; });
-    addEventListener('pointermove', e => { if (wardDrag && wardModel) wardModel.rotation.y = wardDrag.r + (e.clientX - wardDrag.x) * 0.012; });
+    cv.addEventListener('pointerdown', e => { if (activeScene === wardScene) wardDrag = { x: e.clientX, r: wardTurn }; });
+    addEventListener('pointerup', () => { if (wardDrag) wardIdle = 2.5; wardDrag = null; });
+    addEventListener('pointermove', e => { if (wardDrag) wardTurn = wardDrag.r + (e.clientX - wardDrag.x) * 0.012; });
   }
   function wardRefreshModel() {
     if (!has3D || !renderer) return;
     if (!wardScene) buildWardScene();
-    const rot = wardModel ? wardModel.rotation.y : 0.4;
     if (wardModel) dropObj(wardModel);
     wardModel = AVATAR.build(THREE, ward.draft, bake);
-    wardModel.position.set(0, 0.38, 0); wardModel.rotation.y = rot; wardModel.scale.setScalar(1.15);
+    wardModel.position.set(0, 0.38, 0); wardModel.rotation.y = Math.PI + wardTurn; wardModel.scale.setScalar(1.15);
     wardScene.add(wardModel);
     emit(wardScene, 'sparkle', new THREE.Vector3(0, 1.6, 0), 0.35);
   }
@@ -1715,7 +1825,9 @@
     const fit = wide ? 1 : Math.max(1, H / freeH * 0.62);                         // step back so the whole character fits
     camera.position.set(0, 1.5 + 0.4 * fit, 4.6 * fit);
     camera.lookAt(0, 1.05, 0);
-    if (wardModel && !wardDrag && !reduce) wardModel.rotation.y += dt * 0.35;
+    // the character faces you; drag to turn it, and it turns back on its own after a moment
+    if (!wardDrag) { if (wardIdle > 0) wardIdle -= dt; else wardTurn += (Math.sin(time * 0.6) * 0.32 - wardTurn) * Math.min(1, dt * 1.5); }
+    if (wardModel) wardModel.rotation.y = Math.PI + (reduce && !wardDrag ? 0 : wardTurn);
     if (wardModel && !reduce) wardModel.userData.body.position.y = Math.abs(Math.sin(time * 2.4)) * 0.05;
   }
 
@@ -1740,11 +1852,15 @@
     $('tags').classList.remove('hidden');
     if (!run) showMap();
   }
-  function setDraft(slot, id) { ward.draft[slot] = id; ward.highlight = null; wardRefreshModel(); drawWardrobe(); sfx('pop'); }
+  function setDraft(slot, id) {
+    ward.draft[slot] = id; ward.highlight = null;
+    if (slot === 'species') ward.draft.body = AVATAR.DEFAULT_BODY[id] || ward.draft.body;
+    wardRefreshModel(); drawWardrobe(); sfx('pop');
+  }
 
   function chip(slot, it, state) {
     const ok = AVATAR.canUse(slot, it.id, state), on = ward.draft[slot] === it.id;
-    const colour = slot === 'skin' || slot === 'body' || slot === 'hairColor';
+    const colour = !!SWATCH[slot];
     const b = document.createElement('button'); b.type = 'button';
     b.className = 'wchip' + (on ? ' on' : '') + (ok ? '' : ' locked') + (colour ? ' swatch' : '');
     b.setAttribute('aria-pressed', String(on));
@@ -1780,16 +1896,33 @@
       const got = AVATAR.SPECIES.filter(sp => AVATAR.canUse('species', sp.id, state)).length;
       const p = document.createElement('p'); p.className = 'muted'; p.textContent = `You have ${got} of ${AVATAR.SPECIES.length} characters. Win an island with every answer right to collect its character.`;
       body.appendChild(p);
-    } else if (ward.tab === 'look') {
+    } else if (ward.tab === 'face') {
       if (human) {
         body.appendChild(group('Skin', 'skin', AVATAR.SKIN, state));
-        body.appendChild(group('Hair', 'hair', AVATAR.HAIR, state));
-        body.appendChild(group('Hair colour', 'hairColor', AVATAR.HAIRCOL, state));
+        body.appendChild(group('Face shape', 'face', AVATAR.FACE, state));
       } else body.appendChild(group('Colour', 'body', AVATAR.BODY, state));
       body.appendChild(group('Eyes', 'eyes', AVATAR.EYES, state));
+      body.appendChild(group('Eye colour', 'eyeColor', AVATAR.EYECOL, state));
+      if (human) {
+        body.appendChild(group('Eyebrows', 'brows', AVATAR.BROWS, state));
+        body.appendChild(group('Mouth', 'mouth', AVATAR.MOUTH, state));
+        body.appendChild(group('Cheeks', 'cheeks', AVATAR.CHEEKS, state));
+      }
+    } else if (ward.tab === 'hair') {
+      if (human) {
+        body.appendChild(group('Hair', 'hair', AVATAR.HAIR, state));
+        body.appendChild(group(d.hair === 'hijab' ? 'Tudung colour' : 'Hair colour', 'hairColor', AVATAR.HAIRCOL, state));
+      } else { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Island friends have no hair to style. Try a hat in Extras.'; body.appendChild(p); }
     } else if (ward.tab === 'clothes') {
-      body.appendChild(group(human ? 'Outfit' : 'Neckerchief and outfit', 'outfit', AVATAR.OUTFIT, state));
+      body.appendChild(group(human ? 'Top' : 'Neckerchief and outfit', 'outfit', AVATAR.OUTFIT, state));
+      body.appendChild(group(human ? 'Top colour' : 'Neckerchief colour', 'topColor', AVATAR.TOPCOL, state));
+      if (human) {
+        body.appendChild(group('Bottoms', 'bottom', AVATAR.BOTTOM, state));
+        body.appendChild(group('Shoes', 'shoes', AVATAR.SHOES, state));
+      }
+    } else if (ward.tab === 'extras') {
       body.appendChild(group('Hat', 'hat', AVATAR.HAT, state));
+      body.appendChild(group('Extras', 'acc', AVATAR.ACC, state));
     } else {
       const list = document.createElement('div'); list.className = 'shop';
       AVATAR.shopItems().forEach(it => {
@@ -1838,6 +1971,7 @@
     try {
       if (B.mode === 'supabase') await B.saveAvatar(ward.draft, ward.gender);
       r.avatar = Object.assign({}, ward.draft); r.gender = ward.gender;
+      if (has3D) refreshPortrait();
       hudPop('Looking good!', 'good');
       closeWardrobe();
     } catch (e) { $('wErr').textContent = e.message; }
@@ -1863,23 +1997,197 @@
     if (Math.random() < R[3]) { const pool = AVATAR.shopItems().filter(it => it.price <= R[2] && !(r.owned || []).includes(it.key)); if (pool.length) item = pick(pool).key; }
     return { tier, coins, item, balance: (r.coins || 0) + coins, owned: item ? (r.owned || []).concat(item) : (r.owned || []) };
   }
+  // ---------- the chest as a real 3D model: it jumps, spins, opens, and coins and the prize fly out ----------
+  const TIER_LOOK = {
+    wood: { band: 0x5b5650, glow: 0xffe9a8, plank: 0x8a4f24 },
+    bronze: { band: 0xcd7f32, glow: 0xffd08a, plank: 0x7a4520 },
+    silver: { band: 0xdfe5ec, glow: 0xe6f6ff, plank: 0x6e4a2e },
+    gold: { band: 0xffcf3a, glow: 0xfff1a8, plank: 0x7a3f1c }
+  };
+  let chestScene = null, c3 = null, chestPrev = null;
+  function buildChestScene() {
+    chestScene = new THREE.Scene();
+    setupScene(chestScene, 14, 42);
+    makeSea(chestScene, 80);
+    const stage = new THREE.Group();
+    stage.add(mesh(new THREE.CylinderGeometry(3.2, 3.6, 0.5, 24), mat(0xf0c27a, { flatShading: false }), 0, 0.05, 0));
+    stage.add(mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.06, 24), mat(0x8a4f24, { flatShading: false }), 0, 0.33, 0));
+    stage.add(palm(-3.4, -1.8, 1.2, 0.2)); stage.add(palm(3.6, -2.4, 1.1, 0.2)); stage.add(torch(-2.2, 1.2, 0.2)); stage.add(torch(2.2, 1.2, 0.2)); stage.add(flowerBush(2.9, -0.2, 0.2));
+    chestScene.add(bake(stage));
+    const fill = new THREE.DirectionalLight(0xfff4e6, 0.5); fill.position.set(-2, 4, 10); chestScene.add(fill);
+    const sun = chestScene.userData.sun;
+    Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 }); sun.position.set(6, 12, 8); sun.target.position.set(0, 0, 0); sun.shadow.camera.updateProjectionMatrix();
+  }
+  function makeChest(tier) {
+    const T = TIER_LOOK[tier] || TIER_LOOK.wood;
+    const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+    const metal = mat(T.band, { flatShading: false, metalness: tier === 'wood' ? 0.2 : 0.65, roughness: 0.3 });
+    const wood = mat(T.plank, { flatShading: false, roughness: 0.85 }), woodD = mat(new THREE.Color(T.plank).multiplyScalar(0.7).getHex(), { flatShading: false, roughness: 0.9 });
+    const W = 1.6, H = 0.85, D = 1.0;
+    body.add(mesh(new THREE.BoxGeometry(W, H, D), wood, 0, H / 2, 0));
+    for (let i = 1; i < 4; i++) body.add(mesh(new THREE.BoxGeometry(W + 0.01, 0.025, D + 0.01), woodD, 0, i * H / 4, 0));   // plank lines
+    for (const x of [-0.56, 0.56]) body.add(mesh(new THREE.BoxGeometry(0.16, H + 0.02, D + 0.04), metal, x, H / 2, 0));
+    body.add(mesh(new THREE.BoxGeometry(W + 0.06, 0.1, D + 0.06), metal, 0, 0.05, 0));
+    for (const x of [-1, 1]) for (const z of [-1, 1]) body.add(mesh(new THREE.SphereGeometry(0.06, 10, 8), metal, x * 0.56, H - 0.06, z * (D / 2 + 0.03)));
+    const plate = mesh(new THREE.BoxGeometry(0.3, 0.34, 0.06), metal, 0, H - 0.12, -D / 2 - 0.03); body.add(plate);
+    const kh = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 10), mat(0x1b1410), 0, H - 0.1, -D / 2 - 0.065); kh.rotation.x = Math.PI / 2; body.add(kh);
+    // the lid turns on a hinge at the back
+    const hinge = new THREE.Group(); hinge.position.set(0, H, D / 2); hinge.userData.dyn = true; root.add(hinge);
+    const lidG = new THREE.CylinderGeometry(D / 2, D / 2, W, 26, 1, false, 0, Math.PI); lidG.rotateZ(Math.PI / 2);
+    const lid = mesh(lidG, wood, 0, 0, -D / 2); hinge.add(lid);
+    for (const x of [-0.56, 0.56]) { const bg = new THREE.CylinderGeometry(D / 2 + 0.025, D / 2 + 0.025, 0.16, 26, 1, false, 0, Math.PI); bg.rotateZ(Math.PI / 2); hinge.add(mesh(bg, metal, x, 0, -D / 2)); }
+    const clasp = mesh(new THREE.BoxGeometry(0.22, 0.2, 0.05), metal, 0, 0.06, -D - 0.01); hinge.add(clasp);
+    // glow inside: a bright lid of light, a lamp and a beam, all hidden until it opens
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.1, D - 0.1), new THREE.MeshBasicMaterial({ color: T.glow, transparent: true, opacity: 0 }));
+    glow.rotation.x = -Math.PI / 2; glow.position.y = H - 0.02; glow.userData.dyn = true; root.add(glow);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.3, 4.2, 28, 1, true), new THREE.MeshBasicMaterial({ color: T.glow, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.y = H + 2.1; beam.userData.dyn = true; root.add(beam);
+    const lamp = new THREE.PointLight(T.glow, 0, 6); lamp.position.set(0, H + 0.4, 0); root.add(lamp);
+    bake(body);
+    root.userData = { body, hinge, glow, beam, lamp, H };
+    return root;
+  }
+  const coinGeo = has3D ? new THREE.CylinderGeometry(0.17, 0.17, 0.045, 26) : null;
+  if (coinGeo) { coinGeo.rotateX(Math.PI / 2); coinGeo.__keep = true; }
+  const coinMat = has3D ? new THREE.MeshStandardMaterial({ color: 0xffc928, metalness: 0.35, roughness: 0.3, emissive: 0x8a5a00, emissiveIntensity: 0.45 }) : null;
+  if (coinMat) coinMat.__keep = true;
+  function spawnCoins(n) {
+    const H = c3.chest.userData.H;
+    for (let i = 0; i < n; i++) {
+      const c = new THREE.Mesh(coinGeo, coinMat); c.castShadow = true;
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.5, sp = 1.2 + Math.random() * 1.6;
+      c.position.set(0, H + 0.1, 0);
+      c.userData = { vx: Math.cos(a) * sp, vy: 5 + Math.random() * 3, vz: Math.sin(a) * sp * 0.8 + 0.4, spin: 6 + Math.random() * 8, delay: i * 0.035, rest: false, fly: 0 };
+      c.visible = false;
+      chestScene.add(c); c3.coins.push(c);
+    }
+  }
+  function chestPrize(key) {   // the prize itself: your own character wearing the new item
+    const r = rec(), [slot, id] = key.split(':');
+    const look = AVATAR.clean(r && r.avatar, r && r.gender);
+    if (slot !== 'species' && AVATAR.find(slot, id)) look[slot] = id;
+    const g = AVATAR.build(THREE, look, bake);
+    g.scale.setScalar(0.85); g.rotation.y = Math.PI;
+    const holder = new THREE.Group(); holder.add(g);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffe98a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.02; holder.add(ring);
+    holder.userData.ring = ring; holder.userData.dyn = true;
+    return holder;
+  }
+  function chestFrame(dt, time) {   // called from the main loop
+    if (!c3) return;
+    const ch = c3.chest, U = ch.userData;
+    c3.t += dt;
+    camera.position.set(Math.sin(time * 0.15) * 0.4, 2.7, 6.4); camera.lookAt(0, 1.25, 0);
+    if (c3.phase === 'idle') {
+      ch.position.y = 0.32 + (reduce ? 0 : Math.abs(Math.sin(time * 3)) * 0.08);
+      ch.rotation.z = reduce ? 0 : Math.sin(time * 18) * 0.04 * Math.max(0, Math.sin(time * 2.2));
+    } else if (c3.phase === 'jump') {
+      const k = Math.min(1, c3.t / (reduce ? 0.2 : 1.1));
+      ch.position.y = 0.32 + 2.4 * 4 * k * (1 - k);
+      ch.rotation.y = (reduce ? 0 : 1) * k * Math.PI * 2;
+      ch.rotation.z = 0;
+      const sq = k > 0.92 ? 1 - (1 - (k - 0.92) / 0.08) * 0.12 : 1;
+      ch.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+      if (k >= 1 && c3.ready) { c3.phase = 'open'; c3.t = 0; ch.scale.set(1, 1, 1); openBurst(); }
+    } else if (c3.phase === 'open' || c3.phase === 'loot') {
+      const k = Math.min(1, c3.t / (reduce ? 0.1 : 0.55));
+      const back = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);   // overshoots a little, like a lid flung open
+      U.hinge.rotation.x = -1.95 * back;
+      U.glow.material.opacity = Math.min(1, c3.t * 2);
+      U.beam.material.opacity = Math.min(0.16, c3.t * 0.3) * (0.85 + Math.sin(time * 3) * 0.15);
+      U.beam.rotation.y = time * 0.4;
+      U.lamp.intensity = Math.min(2.4, c3.t * 4);
+      if (c3.phase === 'open' && k >= 1) c3.phase = 'loot';
+    }
+    // coins: shoot out, bounce on the sand, then fly up to your coin counter when you collect
+    for (const c of c3.coins) {
+      const u = c.userData;
+      if (u.delay > 0) { u.delay -= dt; continue; }
+      c.visible = true;
+      if (u.fly) {
+        u.fly += dt;
+        const k = Math.min(1, u.fly / 0.55);
+        c.position.lerpVectors(u.from, camera.position, k * k);
+        c.scale.setScalar(1 - k * 0.6);
+        if (k >= 1 && c.parent) { chestScene.remove(c); if (!u.ticked) { u.ticked = true; sfx('pop'); } }
+        continue;
+      }
+      if (!u.rest) {
+        u.vy -= 14 * dt;
+        c.position.x += u.vx * dt; c.position.y += u.vy * dt; c.position.z += u.vz * dt;
+        c.rotation.x += u.spin * dt; c.rotation.y += u.spin * 0.6 * dt;
+        if (c.position.y < 0.34 && u.vy < 0) {
+          if (Math.abs(u.vy) > 2.2) { u.vy = -u.vy * 0.35; u.vx *= 0.6; u.vz *= 0.6; }
+          else { u.rest = true; c.position.y = 0.33; c.rotation.set(Math.PI / 2, 0, Math.random() * 6); }
+        }
+        if (Math.hypot(c.position.x, c.position.z) > 3) { u.vx *= -0.5; u.vz *= -0.5; }
+      } else if (!reduce) c.rotation.z += dt * 0.6;
+    }
+    if (c3.prize) {
+      const p = c3.prize, k = Math.min(1, c3.t / 1.3);
+      p.position.y = U.H + 0.2 + (1 - Math.pow(1 - k, 3)) * 0.95 + (reduce ? 0 : Math.sin(time * 2) * 0.06);
+      p.rotation.y = reduce ? 0 : time * 1.2;
+      p.scale.setScalar(0.25 + k * 0.75);
+      p.userData.ring.material.opacity = 0.5 + Math.sin(time * 4) * 0.3;
+      if (!reduce && Math.random() < dt * 4) emit(chestScene, 'sparkle', p.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 0.15);
+    }
+  }
+  function openBurst() {
+    const res = c3.res, U = c3.chest.userData;
+    const fl = $('chestFlash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+    sfx('win'); shake = reduce ? 0 : 0.25;
+    emit(chestScene, 'sparkle', new THREE.Vector3(0, U.H + 0.4, 0), 1.6);
+    emit(chestScene, 'confetti', new THREE.Vector3(0, U.H + 0.5, 0), 0.9);
+    spawnCoins(Math.max(6, Math.min(28, Math.round(res.coins / 10))));
+    if (res.item) { c3.prize = chestPrize(res.item); c3.prize.position.set(0, U.H, 0); chestScene.add(c3.prize); }
+    if (!c3.shown) { c3.shown = true; showLoot(res); }
+  }
+  function showLoot(res) {   // a short line under the scene: how many coins, and what the prize is
+    const loot = $('chestLoot'); loot.innerHTML = '';
+    const coin = document.createElement('div'); coin.className = 'lootcoins';
+    const ic = document.createElement('span'); ic.className = 'ic coin'; ic.setAttribute('aria-hidden', 'true');
+    const n = document.createElement('b'); n.textContent = '+0'; const w = document.createElement('small'); w.textContent = 'coins';
+    coin.append(ic, n, w); loot.appendChild(coin);
+    countTo(n, res.coins, 1100, v => '+' + v);
+    if (res.item) {
+      const [slot, id] = res.item.split(':'); const it = AVATAR.find(slot, id);
+      const d = document.createElement('div'); d.className = 'lootitem';
+      const b = document.createElement('b'); b.textContent = it ? it.name : res.item;
+      const sm = document.createElement('small'); sm.textContent = 'New ' + (SLOT_LABEL[slot] || 'item').toLowerCase() + ' for your wardrobe';
+      d.append(b, sm); d.style.animationDelay = '.5s'; loot.appendChild(d);
+    }
+    $('chestTitle').textContent = res.item ? 'Treasure!' : 'Nice haul!';
+  }
   function openChestUI() {
     if (!chest || chest.opened) return;
     $('result').classList.add('hidden');
     const ov = $('chest'), box = $('chestBox');
     ov.classList.remove('hidden', 'open');
-    box.className = 'box shake ' + chest.tier;
-    $('chestTitle').textContent = `${CHEST_NAME[chest.tier]} chest! Tap it to open.`;
     $('chestLoot').innerHTML = ''; $('chestErr').textContent = '';
     $('chestDone').classList.add('hidden');
-    box.onclick = startOpen; $('chestTitle').onclick = startOpen;
+    $('chestTitle').textContent = `${CHEST_NAME[chest.tier]} chest! Tap it to open.`;
+    if (has3D && renderer) {
+      ov.classList.add('three');
+      if (!chestScene) buildChestScene();
+      if (c3) { dropObj(c3.chest); c3.coins.forEach(c => c.parent && chestScene.remove(c)); if (c3.prize) dropObj(c3.prize); }
+      const ch = makeChest(chest.tier); ch.position.y = 0.32; ch.rotation.y = 0; chestScene.add(ch);
+      c3 = { chest: ch, coins: [], prize: null, phase: 'idle', t: 0, res: null, ready: false };
+      chestPrev = activeScene; activeScene = chestScene;
+      ov.onclick = e => { if (e.target.closest('button')) return; startOpen(); };
+    } else {
+      ov.classList.remove('three');
+      box.className = 'box shake ' + chest.tier;
+      box.onclick = startOpen; $('chestTitle').onclick = startOpen;
+    }
     sfx('pop');
   }
   async function startOpen() {
     if (!chest || chest.opened || chest.opening) return;
     chest.opening = true;
-    const box = $('chestBox');
-    box.className = 'box jump ' + chest.tier;
+    const three = !!(c3 && activeScene === chestScene);
+    if (three) { c3.phase = 'jump'; c3.t = 0; }
+    else $('chestBox').className = 'box jump ' + chest.tier;
     $('chestTitle').textContent = '…';
     sfx('jump');
     const wait = new Promise(r => setTimeout(r, reduce ? 50 : 1150));
@@ -1887,27 +2195,44 @@
     try { res = B.mode === 'supabase' && chest.runId ? await B.openChest(chest.runId) : localChest(chest.tier); } catch (e) { err = e; }
     await wait;
     chest.opening = false;
-    if (err) { $('chestErr').textContent = err.message; $('chestTitle').textContent = 'The chest is stuck.'; $('chestDone').textContent = 'Close'; $('chestDone').classList.remove('hidden'); if (/already open|no chest|washed/i.test(err.message)) chest.opened = true; return; }
+    if (err) {
+      if (three) { c3.phase = 'idle'; c3.chest.position.y = 0.32; c3.chest.rotation.y = 0; }
+      $('chestErr').textContent = err.message; $('chestTitle').textContent = 'The chest is stuck.'; $('chestDone').textContent = 'Close'; $('chestDone').classList.remove('hidden');
+      if (/already open|no chest|washed/i.test(err.message)) chest.opened = true;
+      return;
+    }
     chest.opened = true;
-    // open: lid flies up, a flash, then the loot bursts out one by one
-    $('chest').classList.add('open');
-    const fl = $('chestFlash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
-    sfx('win');
-    $('chestTitle').textContent = res.item ? 'Treasure!' : 'Nice haul!';
-    const loot = $('chestLoot');
-    const card = (big, small, cls, delay) => { const d = document.createElement('div'); if (cls) d.className = cls; d.style.animationDelay = delay + 's'; const b = document.createElement('b'); b.textContent = big; const s2 = document.createElement('small'); s2.textContent = small; d.append(b, s2); loot.appendChild(d); };
-    card('+' + res.coins, 'coins', '', 0.25);
-    if (res.item) { const [slot, id] = res.item.split(':'); const it = AVATAR.find(slot, id); card(it ? it.name : res.item, 'new ' + (SLOT_LABEL[slot] || 'item').toLowerCase() + ' for your wardrobe', 'item', 0.6); }
     const r = rec();
     r.coins = res.balance; r.owned = res.owned || r.owned;
+    if (three) { c3.res = res; c3.ready = true; const mine = c3; setTimeout(() => { if (c3 === mine && !mine.shown) { mine.shown = true; showLoot(res); } }, reduce ? 300 : 1400); }
+    else {
+      // no 3D on this computer: the lid flies up, a flash, then the loot shows one by one
+      $('chest').classList.add('open');
+      const fl = $('chestFlash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+      sfx('win');
+      showLoot(res);
+    }
     refreshAll();
     $('chestBtn').classList.add('hidden');
-    setTimeout(() => { $('chestDone').textContent = res.item ? 'Collect and try it on' : 'Collect'; $('chestDone').classList.remove('hidden'); $('chestDone').focus({ preventScroll: true }); chest.item = res.item; }, reduce ? 0 : 900);
+    chest.item = res.item;
+    setTimeout(() => { $('chestDone').textContent = res.item ? 'Collect and try it on' : 'Collect'; $('chestDone').classList.remove('hidden'); $('chestDone').focus({ preventScroll: true }); }, reduce ? 0 : 1500);
+  }
+  function leaveChest() {
+    $('chest').classList.add('hidden');
+    $('chest').onclick = null;
+    if (c3 && activeScene === chestScene) {
+      c3.coins.forEach(c => { if (c.parent) { c.userData.fly = 0.0001; c.userData.from = c.position.clone(); c.userData.delay = 0; } });
+      activeScene = chestPrev || mapScene;
+      const old = c3; c3 = null;
+      setTimeout(() => { if (old.chest.parent) dropObj(old.chest); old.coins.forEach(c => c.parent && chestScene.remove(c)); if (old.prize) dropObj(old.prize); }, 50);
+    }
   }
   $('chestBtn').addEventListener('click', openChestUI);
-  $('chestDone').addEventListener('click', () => {
-    $('chest').classList.add('hidden');
-    if (chest && chest.item) { const [slot, id] = chest.item.split(':'); endRun(true); showMap(); openWardrobe(slot === 'outfit' || slot === 'hat' ? 'clothes' : 'look', chest.item); chest = null; return; }
+  $('chestDone').addEventListener('click', e => {
+    e.stopPropagation();
+    const item = chest && chest.opened ? chest.item : null;
+    leaveChest();
+    if (item) { const slot = item.split(':')[0]; endRun(true); showMap(); openWardrobe(TAB_FOR[slot] || 'shop', item); chest = null; return; }
     $('result').classList.remove('hidden');
   });
   // full screen button (hidden where the browser can't do it)

@@ -6,7 +6,11 @@ window.IslandMusic = (() => {
   const AC = window.AudioContext || window.webkitAudioContext;
   const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   let ctx = null, out, musicGain, sfxGain, loopBuf = null, loopSrc = null, noise = null, rendering = null;
-  let playing = false;
+  let playing = false, wanted = false;
+  const watchers = [];
+  // 'on' = playing, 'waiting' = wanted but the browser needs a tap first, 'off'
+  function state() { return !wanted ? 'off' : (ctx && ctx.state === 'running' && loopSrc) ? 'on' : 'waiting'; }
+  function tell() { const s = state(); watchers.forEach(f => { try { f(s); } catch (e) { /* ignore */ } }); }
   const BPM = 96, S = 60 / BPM / 4, STEPS = 128, LOOP = STEPS * S;   // 8 bars, 20 seconds
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);
   const CHORDS = [[60, 64, 67, 72], [57, 60, 64, 69], [53, 57, 60, 65], [55, 59, 62, 67]]; // C, Am, F, G
@@ -112,18 +116,20 @@ window.IslandMusic = (() => {
     musicGain = ctx.createGain(); musicGain.gain.value = 0; musicGain.connect(limiter);
     sfxGain = ctx.createGain(); sfxGain.gain.value = 0.45; sfxGain.connect(limiter);
     noise = makeNoise(ctx);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && playing && ctx.state !== 'running') ctx.resume(); });
+    ctx.addEventListener ? ctx.addEventListener('statechange', tell) : (ctx.onstatechange = tell);
     return true;
   }
 
+  function resume() { if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') { try { const p = ctx.resume(); if (p && p.then) p.then(tell, tell); } catch (e) { /* ignore */ } } }
   function start() {
+    wanted = true;
     if (!init()) return false;
-    if (ctx.state !== 'running') ctx.resume();
-    if (playing) return true;
+    resume();
+    if (playing) { tell(); return true; }
     playing = true;
     if (!OAC) return true;
     renderLoop().then(buf => {
-      if (!playing || loopSrc) return;
+      if (!playing || loopSrc) { tell(); return; }
       loopSrc = ctx.createBufferSource();
       loopSrc.buffer = buf; loopSrc.loop = true;
       loopSrc.connect(musicGain);
@@ -131,11 +137,13 @@ window.IslandMusic = (() => {
       musicGain.gain.cancelScheduledValues(ctx.currentTime);
       musicGain.gain.setValueAtTime(0, ctx.currentTime);
       musicGain.gain.linearRampToValueAtTime(0.38, ctx.currentTime + 1.5);
-    }).catch(() => { playing = false; });
+      tell();
+    }).catch(() => { playing = false; rendering = null; tell(); });   // try again on the next tap
     return true;
   }
   function stop() {
-    if (!ctx || !playing) return;
+    wanted = false;
+    if (!ctx || !playing) { tell(); return; }
     playing = false;
     const now = ctx.currentTime;
     musicGain.gain.cancelScheduledValues(now);
@@ -143,11 +151,13 @@ window.IslandMusic = (() => {
     musicGain.gain.linearRampToValueAtTime(0, now + 0.4);
     const s = loopSrc; loopSrc = null;
     if (s) setTimeout(() => { try { s.stop(); } catch (e) { /* already stopped */ } }, 500);
+    tell();
   }
 
   function sfx(kind) {
     if (!init()) return;
-    if (ctx.state !== 'running') ctx.resume();
+    resume();
+    if (ctx.state !== 'running') return;   // no sound until the browser allows it
     const t = ctx.currentTime + 0.01, d = sfxGain;
     if (kind === 'right') [84, 88, 91, 96].forEach((n, i) => steel(ctx, d, t + i * 0.08, hz(n), 0.22));
     else if (kind === 'win') [72, 76, 79, 84, 79, 84, 88].forEach((n, i) => steel(ctx, d, t + i * 0.12, hz(n), 0.22));
@@ -190,5 +200,14 @@ window.IslandMusic = (() => {
     else if (kind === 'pop') steel(ctx, d, t, hz(91), 0.18);
   }
 
-  return { start, stop, sfx, get playing() { return playing; }, supported: !!AC };
+  // Browsers only let sound start after a tap or a key press. Listen for every one, so the music
+  // starts (or comes back after the tab was hidden or the phone locked) whatever screen the student is on.
+  const kick = () => { if (wanted) start(); else resume(); };
+  ['pointerdown', 'keydown', 'touchend'].forEach(ev => addEventListener(ev, kick, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && wanted) resume(); });
+  addEventListener('focus', () => { if (wanted) resume(); });
+  addEventListener('pageshow', () => { if (wanted) resume(); });
+  function want(on) { wanted = !!on; if (wanted && ctx) start(); tell(); }
+  function onState(f) { watchers.push(f); f(state()); }
+  return { start, stop, sfx, want, onState, get state() { return state(); }, get playing() { return playing; }, supported: !!AC };
 })();
