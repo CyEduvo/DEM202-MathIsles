@@ -1,5 +1,6 @@
 -- Maths Isles: database setup for Supabase.
--- Run this whole file once in your Supabase project: SQL Editor > New query > paste > Run.
+-- Run this whole file in your Supabase project: SQL Editor > New query > paste > Run.
+-- It is safe to run again after an update: it keeps existing data.
 
 -- Students' names and IDs (one row per student account)
 create table if not exists public.profiles (
@@ -8,6 +9,7 @@ create table if not exists public.profiles (
   name text not null,
   created_at timestamptz not null default now()
 );
+alter table public.profiles add column if not exists email text;
 
 -- Accounts that may open the lecturer dashboard
 create table if not exists public.lecturers (
@@ -77,9 +79,9 @@ begin
   if length(trim(coalesce(p_student_id, ''))) < 2 or length(trim(coalesce(p_name, ''))) < 1 then
     raise exception 'Name and student ID are needed';
   end if;
-  insert into public.profiles (id, student_id, name)
-  values (auth.uid(), upper(regexp_replace(p_student_id, '\s', '', 'g')), left(trim(p_name), 60))
-  on conflict (id) do update set name = excluded.name;
+  insert into public.profiles (id, student_id, name, email)
+  values (auth.uid(), upper(regexp_replace(p_student_id, '\s', '', 'g')), left(trim(p_name), 60), lower(auth.jwt() ->> 'email'))
+  on conflict (id) do update set name = excluded.name, email = excluded.email;
 end;
 $$;
 
