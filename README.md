@@ -85,6 +85,12 @@ If a student forgets their password, delete their user in Supabase (**Authentica
 - What the database can't check is whether each answer was really right, because the questions are made in the browser. A determined student who reads the game's code could still claim right answers. Treat the dashboard as practice data, not as a formal assessment.
 - Names are shown as plain text everywhere, and the database strips `<` and `>` from them. When you copy the table to Excel, names that start with `=`, `+`, `-` or `@` get a `'` in front so they can't run as formulas.
 
+## Supabase settings and deploying
+
+The Supabase Project URL and publishable key are kept in two GitHub repository secrets, `SUPABASE_URL` and `SUPABASE_ANON_KEY`, not in the code. On every push to `main`, the workflow `.github/workflows/pages.yml` runs `tools/write-config.js`, which builds `config.js` from `config.example.js` and those secrets, and publishes the site. The workflow refuses a secret (service_role) key, so it can't be published by mistake. In Settings > Pages, Source must be **GitHub Actions**.
+
+These two values are meant to be public: the live game still sends them to every browser. The database rules in `supabase/setup.sql` are what protect the data. To play on your own computer, copy `config.example.js` to `config.js` and fill in the values.
+
 ## Releasing an update
 
 Run `node tools/set-version.js` before you push. It gives the release a new version in `version.json` and on every script and style link. When a page opens, it checks `version.json` and, if a newer version is out, opens itself again once at a fresh address, so a browser never mixes old and new files.

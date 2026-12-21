@@ -1,7 +1,9 @@
 /* Talks to Supabase for sign-in and saving. With no Supabase settings it runs in preview mode:
    the game works, but nothing is saved anywhere. */
 window.Backend = (() => {
-  const cfg = window.MATHS_ISLES_CONFIG || {};
+  const cfg = Object.assign({}, window.MATHS_ISLES_CONFIG || {});
+  // A template value like '__SUPABASE_URL__' means the settings were never filled in: run in preview mode.
+  ['SUPABASE_URL', 'SUPABASE_ANON_KEY'].forEach(k => { if (/^__.*__$/.test(String(cfg[k] || ''))) cfg[k] = ''; });
   const ISL = DEM.ISLANDS;
   let sb = null;
   const mode = (cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase && window.supabase.createClient) ? 'supabase' : 'preview';
