@@ -198,6 +198,18 @@ window.IslandMusic = (() => {
     } else if (kind === 'checkpoint') [79, 84, 88, 91].forEach((n, i) => steel(ctx, d, t + i * 0.1, hz(n), 0.2));
     else if (kind === 'lose') [67, 63, 60].forEach((n, i) => steel(ctx, d, t + i * 0.18, hz(n), 0.24));
     else if (kind === 'pop') steel(ctx, d, t, hz(91), 0.18);
+    else if (kind === 'fire') {   // a whoosh of flame: noise swept through a filter
+      const s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = noise; s.loop = true; bp.type = 'bandpass'; bp.Q.value = 0.8;
+      bp.frequency.setValueAtTime(400, t); bp.frequency.exponentialRampToValueAtTime(1800, t + 0.3); bp.frequency.exponentialRampToValueAtTime(600, t + 0.9);
+      s.connect(bp); bp.connect(g); g.connect(d); env(g, t, 0.6, 0.06, 0.85); s.start(t); s.stop(t + 1.0);
+    } else if (kind === 'cough') {
+      [0, 0.16].forEach(dt => {
+        const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+        s.buffer = noise; lp.type = 'lowpass'; lp.frequency.value = 1200;
+        s.connect(lp); lp.connect(g); g.connect(d); env(g, t + dt, 0.35, 0.005, 0.09); s.start(t + dt); s.stop(t + dt + 0.14);
+      });
+    }
   }
 
   // Browsers only let sound start after a tap or a key press. Listen for every one, so the music

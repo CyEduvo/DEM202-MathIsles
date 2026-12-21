@@ -128,7 +128,7 @@ window.Progress = (() => {
     const t = totals(rec);
     const vals = TOPICS.map(x => topicPct(rec, x.id));
     box.append(
-      tiles([[t.stars + ' / 24', 'stars'], [t.coins, 'coins'], [t.chars + ' / 9', 'characters'], [t.answered, 'questions answered'], [t.acc === null ? '—' : t.acc + '%', 'right overall']]),
+      tiles([[t.stars + ' / 24', 'stars'], [t.coins, 'coins'], [t.chars + ' / 9', 'characters'], [(rec.trophies || []).length + ' / 44', 'trophies'], [t.answered, 'questions answered'], [t.acc === null ? '—' : t.acc + '%', 'right overall']]),
       el('div', { class: 'two' }, [
         el('div', { class: 'panel' }, [el('h3', { text: 'Your topic strengths' }), radar([{ vals, counts: TOPICS.map(x => topicCount(rec, x.id)), label: 'You', color: '#ff6b4a' }]), el('p', { class: 'muted', text: 'Each point shows the percentage you got right on that day’s topic. A bigger shape means stronger.' })]),
         el('div', { class: 'panel' }, [el('h3', { text: 'Islands' }), islandBars(rec)])
@@ -223,7 +223,7 @@ window.Progress = (() => {
       const t = totals(cur);
       detail.append(
         el('h2', { class: 'sname', text: `${cur.name || ''} · ${cur.sid}` }),
-        tiles([[t.stars + ' / 24', 'stars'], [t.acc === null ? '—' : t.acc + '%', 'right overall'], [t.answered, 'questions answered'], [t.hints, 'hints used'], [t.coins, 'coins'], [t.chars + ' / 9', 'characters']]),
+        tiles([[t.stars + ' / 24', 'stars'], [t.acc === null ? '—' : t.acc + '%', 'right overall'], [t.answered, 'questions answered'], [t.hints, 'hints used'], [t.coins, 'coins'], [t.chars + ' / 9', 'characters'], [(cur.trophies || []).length + ' / 44', 'trophies']]),
         el('p', { class: 'muted', text: `${t.games} games finished · last played ${when(cur.updated)}` }),
         el('div', { class: 'two' }, [
           el('div', {}, [radar([{ ...clsSeries, label: 'Class average', dash: true }, { vals: TOPICS.map(x => topicPct(cur, x.id)), counts: TOPICS.map(x => topicCount(cur, x.id)), label: cur.name || cur.sid, color: '#ff6b4a' }]), legend([['#ff6b4a', cur.name || cur.sid], ['#19a3c0', 'Class average', true]])]),

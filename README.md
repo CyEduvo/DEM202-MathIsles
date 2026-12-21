@@ -29,9 +29,12 @@ There are 75 kinds of question. Numbers are random every game, and no question r
 - **3 lives and a checkpoint every 5 questions.** A wrong answer costs a life. Losing all three sends the student back to the last checkpoint with new questions, so guessing doesn't get them through. Lives refill at each checkpoint.
 - **A timer for each island.** Finishing with at least half right earns a gold, silver or bronze medal for speed (gold under 11:40, silver under 17:55, bronze under 26:15).
 - **A bonus round** of 3 quick questions in 60 seconds, worth 15 coins each.
-- **A treasure chest** after every game: wooden, bronze, silver or gold by stars. It holds coins and sometimes a wardrobe item.
+- **A treasure chest** after every game: wooden, bronze, silver or gold by stars. It holds coins and sometimes a wardrobe item or something for the house. A chest that isn't opened straight away waits in the **Inventory** to open later; the database picks what's inside only when it's opened, once.
 - **Coins** are the only currency. A right answer earns 10 coins (5 with a hint) plus up to 10 more for a streak, a speed medal adds 75, 40 or 15, and chests add more. Coins buy hats, outfits, hair styles and eyes in the shop (150 to 1,250 coins).
 - **Characters:** every student starts as the Island Explorer. Getting all 25 right on an island without losing a life wins that island's character (a turtle, crab, frog, parrot, monkey, bear, robot and dragon).
+- **Trophies (44):** for each island, one for finishing it, one for a gold time, one for keeping all lives, one for all 25 right and one for a perfect bonus round, plus four big goals (10 and 20 right in a row, finishing every island, gold on every island). Later islands give silver and gold trophies, and Exam Volcano's glow with lava. Only the database gives them out.
+- **My house:** each student has a room to decorate with their trophies and furniture (7 free things, 8 more in the shop or in chests). They tap to pick something, drag to move it and turn it. The database checks every saved room: only trophies they've won, only things they own, everything inside the walls.
+- **Exam Volcano** is a lava ride instead of a lagoon, and a wrong answer brings a mini dragon that breathes fire and leaves the hero cartoon-sooty for a moment.
 - **Review:** after each game, students can step through every question they got wrong: their answer, the right answer, the method and a fresh worked example. It changes nothing in their score.
 
 ## One-time setup (about 15 minutes)

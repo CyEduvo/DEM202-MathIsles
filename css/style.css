@@ -510,3 +510,39 @@ html.icons3d .loot .lootcoins .ic{width:46px;height:46px;margin:-6px 0}
 .rb.waiting{animation:musicWait 1.6s ease-in-out infinite}
 @keyframes musicWait{50%{box-shadow:0 4px 0 #05546a,0 0 0 7px rgba(255,210,63,.55)}}
 @media(prefers-reduced-motion:reduce){.rb.waiting{animation:none;outline:3px solid #ffd23f}}
+
+/* ---------- inventory, trophies and the house ---------- */
+#invBtn{--bi:var(--ic-bag,none)}#houseBtn{--bi:var(--ic-house,none)}
+html.icons3d #invBtn::before,html.icons3d #houseBtn::before{content:"";width:30px;height:30px;margin:-8px 0 -8px -6px;background:var(--bi) center/contain no-repeat;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+.inv{border-top:10px solid var(--mango)}
+.invtabs{grid-template-columns:repeat(3,1fr);max-width:520px;margin:10px 0 12px}
+.invbody h4{margin:16px 0 8px;color:var(--wood);font-size:15px}
+.invgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.invgrid.small{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
+.invcard{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;background:#fff;border:2px solid #f0dcb0;border-radius:18px;padding:10px 8px 12px;min-height:0;font:inherit;color:var(--ink)}
+button.invcard{cursor:pointer}
+button.invcard:hover{border-color:var(--lagoon);background:#f3fdfd}
+.invcard strong{font-size:14px;line-height:1.2}
+.invcard small{color:var(--muted);font-size:12px;line-height:1.3}
+.invcard .next{margin-top:6px;min-height:38px;padding:0 22px}
+.invcard.locked{background:#f7f1e4}
+.invcard.locked .pic{filter:grayscale(1) brightness(.55) opacity(.45)}
+.invcard.placed{border-color:var(--leaf,#2fbf4a);background:#f1fbef}
+.pic{width:84px;height:84px;background-color:#fff3dc;background-position:center;background-size:contain;background-repeat:no-repeat;border-radius:16px}
+.chestcard .pic{width:110px;height:96px}
+.chestcard.gold{border-color:#f2b600;background:linear-gradient(#fffbe8,#fff)}
+.chestcard.silver{border-color:#c9d2dc}
+.chestcard.bronze{border-color:#d9a06b}
+.chestlater{margin:6px 0 0;font-size:13px;color:var(--muted);text-align:center}
+.rtrophies{display:grid;gap:8px;margin-top:12px}
+.rtrophy{display:flex;gap:10px;align-items:center;text-align:left;background:linear-gradient(#fff8dc,#ffeeb0);border:2px solid #f2c94c;border-radius:16px;padding:6px 12px 6px 6px;animation:optIn .5s cubic-bezier(.2,1.5,.4,1) both}
+.rtrophy .pic{width:58px;height:58px;flex-shrink:0;border-radius:12px}
+.rtrophy strong{display:block;font-size:15px;color:var(--deep)}
+.rtrophy small{color:var(--muted);font-size:12.5px}
+#house{position:fixed;inset:0;z-index:12;display:flex;justify-content:flex-end;align-items:stretch;padding:66px 14px 14px;pointer-events:none}
+.hpanel{border-top-color:var(--lagoon)}
+.htabs{grid-template-columns:repeat(2,1fr)}
+.hsel{display:flex;gap:8px;align-items:center;background:#fff8e8;border:2px solid #ffd23f;border-radius:14px;padding:6px 8px;margin:4px 0 8px}
+.hsel strong{flex:1;font-size:14px;color:var(--deep);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hsel button{min-height:36px;padding:0 12px}
+@media(max-width:900px){#house{padding:0;align-items:flex-end}.hpanel{width:100%;max-height:48vh;border-radius:24px 24px 0 0}}

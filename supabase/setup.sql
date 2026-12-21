@@ -360,7 +360,22 @@ insert into public.items (id, slot, price, unlock) values
   ('acc:scarf', 'acc', 200, null),
   ('acc:headphones', 'acc', 250, null),
   ('acc:backpack', 'acc', 300, null),
-  ('acc:medal', 'acc', 500, null)
+  ('acc:medal', 'acc', 500, null),
+  ('decor:rug', 'decor', 0, null),
+  ('decor:plant', 'decor', 0, null),
+  ('decor:lamp', 'decor', 0, null),
+  ('decor:shelf', 'decor', 0, null),
+  ('decor:pedestal', 'decor', 0, null),
+  ('decor:beanbag', 'decor', 0, null),
+  ('decor:table', 'decor', 0, null),
+  ('decor:palm', 'decor', 150, null),
+  ('decor:surfboard', 'decor', 200, null),
+  ('decor:rainbowrug', 'decor', 250, null),
+  ('decor:fishtank', 'decor', 300, null),
+  ('decor:hammock', 'decor', 350, null),
+  ('decor:jukebox', 'decor', 400, null),
+  ('decor:telescope', 'decor', 500, null),
+  ('decor:tiki', 'decor', 600, null)
 on conflict (id) do update set slot = excluded.slot, price = excluded.price, unlock = excluded.unlock;
 
 -- a game must be started here first, so the database knows how long it really took
@@ -373,12 +388,38 @@ create table if not exists public.run_tokens (
 );
 create index if not exists run_tokens_user_idx on public.run_tokens (user_id, started_at desc);
 
+-- =====================================================================
+-- Part 3: trophies and each student's house
+-- Trophies are only given out by finish_run() below. A house layout is
+-- saved through save_house(), which checks every trophy and decoration in it.
+-- =====================================================================
+create table if not exists public.trophies (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  id text not null check (id ~ '^(i[1-8]|all):[a-z0-9]{2,20}$'),
+  earned_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+create table if not exists public.houses (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  layout jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
 alter table public.student_state enable row level security;
 alter table public.items enable row level security;
 alter table public.run_tokens enable row level security;
 drop policy if exists "own or lecturer can read state" on public.student_state;
 create policy "own or lecturer can read state" on public.student_state
   for select to authenticated using (user_id = auth.uid() or public.is_lecturer());
+alter table public.trophies enable row level security;
+alter table public.houses enable row level security;
+drop policy if exists "own or lecturer can read trophies" on public.trophies;
+create policy "own or lecturer can read trophies" on public.trophies for select to authenticated using (user_id = auth.uid() or public.is_lecturer());
+drop policy if exists "own or lecturer can read house" on public.houses;
+create policy "own or lecturer can read house" on public.houses for select to authenticated using (user_id = auth.uid() or public.is_lecturer());
+grant select on public.trophies, public.houses to authenticated;
+revoke insert, update, delete on public.trophies, public.houses from authenticated, anon;
+revoke all on public.trophies, public.houses from anon;
 drop policy if exists "anyone signed in reads items" on public.items;
 create policy "anyone signed in reads items" on public.items for select to authenticated using (true);
 grant select on public.student_state, public.items to authenticated;
@@ -421,6 +462,7 @@ declare
   v_right int := 0; v_streak int := 0; v_points int := 0; v_hints int := 0; v_bonus_right int := 0; v_bonus_ms int := 0;
   v_medal text := null; v_coins int; v_stars int; v_run bigint; v_new text[] := '{}'; v_bal int; v_sp text;
   v_correct boolean; v_hinted boolean; v_bonus boolean; v_tier int; v_ms int; v_chest text;
+  v_best int := 0; v_tro text[] := '{}'; v_newt text[] := '{}';
 begin
   if auth.uid() is null then raise exception 'Not signed in'; end if;
   select * into t from public.run_tokens where id = p_token and user_id = auth.uid() for update;
@@ -456,7 +498,7 @@ begin
       v_cn := v_cn + 1;
       if v_hinted then v_hints := v_hints + 1; end if;
       if v_correct then
-        v_right := v_right + 1; v_streak := v_streak + 1;
+        v_right := v_right + 1; v_streak := v_streak + 1; v_best := greatest(v_best, v_streak);
         v_points := v_points + case when v_hinted then 5 else 10 + least(10, 2 * (v_streak - 1)) end;
       else v_streak := 0; end if;
     end if;
@@ -495,9 +537,28 @@ begin
    where user_id = auth.uid()
   returning coins into v_bal;
 
+  -- trophies for this game; each one can only be won once
+  if v_stars >= 1 then v_tro := v_tro || (t.island || ':clear'); end if;
+  if v_medal = 'gold' then v_tro := v_tro || (t.island || ':gold'); end if;
+  if v_stars >= 1 and v_ln = 0 then v_tro := v_tro || (t.island || ':nolives'); end if;
+  if v_right = v_core then v_tro := v_tro || (t.island || ':perfect'); end if;
+  if v_bonus_right = 3 then v_tro := v_tro || (t.island || ':bonus'); end if;
+  if v_best >= 10 then v_tro := v_tro || 'all:streak10'::text; end if;
+  if v_best >= 20 then v_tro := v_tro || 'all:streak20'::text; end if;
+  with ins as (insert into public.trophies (user_id, id) select auth.uid(), x from unnest(v_tro) x on conflict do nothing returning id)
+  select coalesce(array_agg(id), '{}') into v_newt from ins;
+  if (select count(*) from public.trophies where user_id = auth.uid() and id like 'i_:clear') = 8 then
+    with ins as (insert into public.trophies (user_id, id) values (auth.uid(), 'all:clear') on conflict do nothing returning id)
+    select v_newt || coalesce(array_agg(id), '{}') into v_newt from ins;
+  end if;
+  if (select count(*) from public.trophies where user_id = auth.uid() and id like 'i_:gold') = 8 then
+    with ins as (insert into public.trophies (user_id, id) values (auth.uid(), 'all:gold') on conflict do nothing returning id)
+    select v_newt || coalesce(array_agg(id), '{}') into v_newt from ins;
+  end if;
+
   return jsonb_build_object('points', v_points, 'coins', v_coins, 'medal', v_medal, 'stars', v_stars, 'right', v_right,
                             'total', v_core, 'bonus_right', v_bonus_right, 'unlocked', to_jsonb(v_new), 'balance', v_bal,
-                            'seconds', round(v_elapsed)::int, 'run_id', v_run, 'chest', v_chest);
+                            'seconds', round(v_elapsed)::int, 'run_id', v_run, 'chest', v_chest, 'trophies', to_jsonb(v_newt));
 end;
 $$;
 
@@ -514,7 +575,6 @@ begin
   select * into r from public.runs where id = p_run and user_id = auth.uid() for update;
   if not found or r.chest is null then raise exception 'There is no chest for this game.'; end if;
   if r.chest_opened then raise exception 'This chest is already open.'; end if;
-  if r.created_at < now() - interval '1 day' then raise exception 'This chest has washed away. Play again for a new one.'; end if;
   case r.chest
     when 'gold' then v_coins := 175 + floor(random() * 126)::int; v_max := 1250; v_chance := 1;
     when 'silver' then v_coins := 100 + floor(random() * 76)::int; v_max := 600; v_chance := 0.5;
@@ -594,3 +654,44 @@ grant execute on function public.start_run(text) to authenticated;
 grant execute on function public.finish_run(uuid, jsonb) to authenticated;
 grant execute on function public.buy_item(text) to authenticated;
 grant execute on function public.save_avatar(jsonb, text) to authenticated;
+
+-- save the house: every trophy must be won, every decoration free or bought, and everything inside the room
+create or replace function public.save_house(p_layout jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare e jsonb; k text; st public.student_state%rowtype; v_price int; v_seen text[] := '{}'; v_n int;
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  if not exists (select 1 from public.profiles where id = auth.uid()) then raise exception 'Join your class first'; end if;
+  if p_layout is null or jsonb_typeof(p_layout) <> 'array' or jsonb_array_length(p_layout) > 80 or length(p_layout::text) > 12000 then raise exception 'That room could not be saved.'; end if;
+  select * into st from public.student_state where user_id = auth.uid();
+  for e in select value from jsonb_array_elements(p_layout) loop
+    if jsonb_typeof(e) <> 'object' or (select count(*) from jsonb_object_keys(e)) <> 4
+       or jsonb_typeof(e -> 'x') <> 'number' or jsonb_typeof(e -> 'z') <> 'number' or jsonb_typeof(e -> 'r') <> 'number'
+       or abs((e ->> 'x')::numeric) > 4.6 or abs((e ->> 'z')::numeric) > 4.6 or abs((e ->> 'r')::numeric) > 7 then
+      raise exception 'That room could not be saved.';
+    end if;
+    k := coalesce(e ->> 'k', '');
+    if k like 'trophy:%' then
+      if not exists (select 1 from public.trophies where user_id = auth.uid() and id = substr(k, 8)) then raise exception 'You have not won that trophy yet.'; end if;
+      if k = any (v_seen) then raise exception 'Each trophy can go in the room once.'; end if;
+      v_seen := v_seen || k;
+    elsif k like 'decor:%' then
+      select price into v_price from public.items where id = k and slot = 'decor';
+      if v_price is null then raise exception 'That room could not be saved.'; end if;
+      if v_price > 0 and not (k = any (coalesce(st.owned, '{}'))) then raise exception 'Buy that in the shop first.'; end if;
+      select count(*) into v_n from jsonb_array_elements(p_layout) x where x ->> 'k' = k;
+      if v_n > 6 then raise exception 'That is too many of one thing.'; end if;
+    else
+      raise exception 'That room could not be saved.';
+    end if;
+  end loop;
+  insert into public.houses (user_id, layout, updated_at) values (auth.uid(), p_layout, now())
+  on conflict (user_id) do update set layout = excluded.layout, updated_at = now();
+end;
+$$;
+revoke all on function public.save_house(jsonb) from public, anon;
+grant execute on function public.save_house(jsonb) to authenticated;

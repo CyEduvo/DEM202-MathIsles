@@ -44,21 +44,38 @@ window.Backend = (() => {
     medalFor(island, seconds, stars) { if (stars < 1) return null; const L = rules.medalLimits(island); return seconds <= L.gold ? 'gold' : seconds <= L.silver ? 'silver' : seconds <= L.bronze ? 'bronze' : null; },
     medalCoins: m => ({ gold: 75, silver: 40, bronze: 15 })[m] || 0,
     score(island, answers, seconds) {
-      let right = 0, streak = 0, points = 0, bonusRight = 0, hints = 0;
+      let right = 0, streak = 0, points = 0, bonusRight = 0, hints = 0, best = 0, lost = 0;
       answers.forEach(a => {
-        if (a.lost) return;   // answers from a part that was played again after losing all lives
+        if (a.lost) { lost++; return; }   // answers from a part that was played again after losing all lives
         if (a.bonus) { if (a.correct) { bonusRight++; points += 15; } return; }
         if (a.hinted) hints++;
-        if (a.correct) { right++; streak++; points += a.hinted ? 5 : 10 + Math.min(10, 2 * (streak - 1)); } else streak = 0;
+        if (a.correct) { right++; streak++; best = Math.max(best, streak); points += a.hinted ? 5 : 10 + Math.min(10, 2 * (streak - 1)); } else streak = 0;
       });
       const total = rules.core(island), stars = starsFor(right, total), medal = rules.medalFor(island, seconds, stars);
-      return { right, total, points, bonus_right: bonusRight, hints, stars, medal, coins: points + rules.medalCoins(medal), seconds: Math.round(seconds) };
+      return { right, total, points, bonus_right: bonusRight, hints, stars, medal, coins: points + rules.medalCoins(medal), seconds: Math.round(seconds), best, lost };
+    },
+    // trophies a game wins (the database gives them out; this is the same rule, for preview mode)
+    trophiesFor(island, s, have) {
+      const t = [];
+      if (s.stars >= 1) t.push(island + ':clear');
+      if (s.medal === 'gold') t.push(island + ':gold');
+      if (s.stars >= 1 && !s.lost) t.push(island + ':nolives');
+      if (s.right === s.total) t.push(island + ':perfect');
+      if (s.bonus_right === 3) t.push(island + ':bonus');
+      if (s.best >= 10) t.push('all:streak10');
+      if (s.best >= 20) t.push('all:streak20');
+      const all = new Set((have || []).concat(t));
+      const every = k => ['i1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7', 'i8'].every(i => all.has(i + ':' + k));
+      if (every('clear')) t.push('all:clear');
+      if (every('gold')) t.push('all:gold');
+      return t.filter((x, i) => !(have || []).includes(x) && t.indexOf(x) === i);
     }
   };
-  function buildRecord(p, runs, answers, state) {
+  function buildRecord(p, runs, answers, state, trophies, house) {
     state = state || {};
     const r = { sid: p.student_id, name: p.name, uid: p.id, islands: {}, topics: {}, kinds: {}, history: [], hints: 0, points: 0, updated: 0,
-      avatar: p.avatar || {}, gender: p.gender || null, coins: state.coins || 0, owned: state.owned || [], unlocked: state.unlocked || [] };
+      avatar: p.avatar || {}, gender: p.gender || null, coins: state.coins || 0, owned: state.owned || [], unlocked: state.unlocked || [],
+      trophies: (trophies || []).map(t => t.id), house: house ? house.layout : null, chests: [] };
     runs.slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).forEach(x => {
       const cur = r.islands[x.island] || { best: 0, stars: 0, plays: 0, of: x.total };
       cur.best = Math.max(cur.best, x.right_count); cur.of = x.total; cur.plays++;
@@ -70,6 +87,7 @@ window.Backend = (() => {
       const t = new Date(x.created_at).getTime();
       r.updated = Math.max(r.updated, t);
       r.history.push({ i: x.island, r: x.right_count, n: x.total, h: x.hints, t, m: x.medal || null, s: x.seconds || null });
+      if (x.chest && !x.chest_opened) r.chests.push({ run: x.id, tier: x.chest, i: x.island, t });   // chests not opened yet wait in the inventory
     });
     r.history = r.history.slice(-30);
     answers.forEach(a => {
@@ -114,9 +132,11 @@ window.Backend = (() => {
     const p = await myProfile(); if (!p) return null;
     const runs = await all(() => sb.from('runs').select('*').eq('user_id', p.id).order('id'));
     const ans = await all(() => sb.from('answers').select('*').eq('user_id', p.id).order('id'));
-    let state = null;
+    let state = null, trophies = [], house = null;
     try { const res = await sb.from('student_state').select('coins,owned,unlocked').eq('user_id', p.id).maybeSingle(); state = res.data; } catch (e) { /* not set up yet */ }
-    return buildRecord(p, runs, ans, state);
+    try { const res = await sb.from('trophies').select('id,earned_at').eq('user_id', p.id); trophies = res.data || []; } catch (e) { /* not set up yet */ }
+    try { const res = await sb.from('houses').select('layout').eq('user_id', p.id).maybeSingle(); house = res.data; } catch (e) { /* not set up yet */ }
+    return buildRecord(p, runs, ans, state, trophies, house);
   }
   async function studentSignIn(id, password) {
     const { error } = await sb.auth.signInWithPassword({ email: idEmail(id), password });
@@ -169,6 +189,10 @@ window.Backend = (() => {
     if (error) throw new Error(notSetUp(error) ? SETUP_MSG : nice(error));
     return data;
   }
+  async function saveHouse(layout) {
+    const { error } = await sb.rpc('save_house', { p_layout: layout });
+    if (error) throw new Error(notSetUp(error) ? SETUP_MSG : nice(error));
+  }
   async function saveAvatar(avatar, gender) {
     const { error } = await sb.rpc('save_avatar', { p_avatar: avatar, p_gender: gender || null });
     if (error) throw new Error(notSetUp(error) ? SETUP_MSG : nice(error));
@@ -195,14 +219,16 @@ window.Backend = (() => {
     const profiles = await all(() => sb.from('profiles').select('*').order('student_id'));
     const runs = await all(() => sb.from('runs').select('*').order('id'));
     const ans = await all(() => sb.from('answers').select('*').order('id'));
-    let states = [];
+    let states = [], tro = [];
     try { states = await all(() => sb.from('student_state').select('user_id,coins,owned,unlocked').order('user_id')); } catch (e) { /* not set up yet */ }
+    try { tro = await all(() => sb.from('trophies').select('user_id,id').order('user_id')); } catch (e) { /* not set up yet */ }
     const byU = {};
-    profiles.forEach(p => { byU[p.id] = { p, runs: [], ans: [], st: null }; });
+    profiles.forEach(p => { byU[p.id] = { p, runs: [], ans: [], st: null, tro: [] }; });
+    tro.forEach(x => byU[x.user_id] && byU[x.user_id].tro.push(x));
     runs.forEach(x => byU[x.user_id] && byU[x.user_id].runs.push(x));
     ans.forEach(x => byU[x.user_id] && byU[x.user_id].ans.push(x));
     states.forEach(x => { if (byU[x.user_id]) byU[x.user_id].st = x; });
-    return Object.values(byU).map(o => buildRecord(o.p, o.runs, o.ans, o.st));
+    return Object.values(byU).map(o => buildRecord(o.p, o.runs, o.ans, o.st, o.tro));
   }
   async function getJoinCode() {
     const { data, error } = await sb.from('class_settings').select('join_code').eq('id', 1).maybeSingle();
@@ -218,6 +244,6 @@ window.Backend = (() => {
     if (error) throw new Error(nice(error));
   }
 
-  return { mode, normId, nice, rules, hasStoredSession, session, myProfile, myRecord, studentSignIn, studentSignUp, joinClass, startRun, finishRun, openChest, buyItem, saveAvatar, signOut,
+  return { mode, normId, nice, rules, hasStoredSession, session, myProfile, myRecord, studentSignIn, studentSignUp, joinClass, startRun, finishRun, openChest, buyItem, saveAvatar, saveHouse, signOut,
     lecturerSignIn, lecturerSignUp, isLecturer, emailConfirmOn, currentEmail, allRecords, getJoinCode, setJoinCode, deleteStudent, starsFor };
 })();

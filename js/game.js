@@ -495,36 +495,43 @@
     setupScene(runScene, 22, 70);
     const n = run.n;
     const len = (n + 3) * ROW + 20;
-    makeSea(runScene, Math.max(160, len * 1.4), 0, -len / 2);
     const fxStart = fx.length;
     const decor = new THREE.Group();
-    cliffWall(runScene, -1, 4, -len + 6, decor);
-    cliffWall(runScene, 1, 4, -len + 6, decor);
-    waterfall(runScene, -1, -ROW * 3);
-    waterfall(runScene, 1, -ROW * 7.5);
-    // wooden pier to start from
-    decor.add(mesh(new THREE.BoxGeometry(4.4, 0.35, 3.4), mat(0xb5733b), 0, 0.3, 0.6));
-    for (let k = -2; k <= 2; k++) decor.add(mesh(new THREE.BoxGeometry(4.4, 0.06, 0.08), mat(0x7a4720), 0, 0.5, 0.6 + k * 0.65));
-    for (const x of [-2, 2]) for (const z of [-0.9, 2.1]) decor.add(mesh(new THREE.CylinderGeometry(0.16, 0.16, 2.2, 6), mat(0x7a4720), x, 0.2, z));
-    decor.add(torch(-1.9, -0.8, 0.45)); decor.add(torch(1.9, -0.8, 0.45));
+    const volcano = isVolcano(isl);
+    if (volcano) buildVolcanoRide(len, decor);   // Exam Volcano: a lava river instead of the lagoon
+    else {
+      makeSea(runScene, Math.max(160, len * 1.4), 0, -len / 2);
+      cliffWall(runScene, -1, 4, -len + 6, decor);
+      cliffWall(runScene, 1, 4, -len + 6, decor);
+      waterfall(runScene, -1, -ROW * 3);
+      waterfall(runScene, 1, -ROW * 7.5);
+      // wooden pier to start from
+      decor.add(mesh(new THREE.BoxGeometry(4.4, 0.35, 3.4), mat(0xb5733b), 0, 0.3, 0.6));
+      for (let k = -2; k <= 2; k++) decor.add(mesh(new THREE.BoxGeometry(4.4, 0.06, 0.08), mat(0x7a4720), 0, 0.5, 0.6 + k * 0.65));
+      for (const x of [-2, 2]) for (const z of [-0.9, 2.1]) decor.add(mesh(new THREE.CylinderGeometry(0.16, 0.16, 2.2, 6), mat(0x7a4720), x, 0.2, z));
+      decor.add(torch(-1.9, -0.8, 0.45)); decor.add(torch(1.9, -0.8, 0.45));
+    }
     runScene.add(bake(decor));
     // the goal beach
     const goal = new THREE.Group();
-    goal.add(mesh(new THREE.CylinderGeometry(5.5, 6.2, 0.8, 12), mat(0xffe2a8), 0, 0, 0));
-    goal.add(hut(-2.6, -1.8, 0.4)); goal.add(palm(2.8, -1.6, 1.2, 0.4)); goal.add(palm(-4, 1.2, 1, 0.4));
-    goal.add(torch(-1.4, 1.6, 0.4)); goal.add(torch(1.4, 1.6, 0.4)); goal.add(flowerBush(3.2, 1.4, 0.4));
-    goal.add(surfboard(0.8, -2.6, isl.mixed ? 0xffcf3a : isl.color, 0.4));
-    goal.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 3, 6), mat(0x3b3b3b), 0, 1.9, -2.4));
-    goal.add(mesh(new THREE.BoxGeometry(1.3, 0.8, 0.05), mat(isl.mixed ? 0xffcf3a : isl.color), 0.68, 3, -2.4));
+    if (volcano) volcanoGoal(goal, isl);
+    else {
+      goal.add(mesh(new THREE.CylinderGeometry(5.5, 6.2, 0.8, 12), mat(0xffe2a8), 0, 0, 0));
+      goal.add(hut(-2.6, -1.8, 0.4)); goal.add(palm(2.8, -1.6, 1.2, 0.4)); goal.add(palm(-4, 1.2, 1, 0.4));
+      goal.add(torch(-1.4, 1.6, 0.4)); goal.add(torch(1.4, 1.6, 0.4)); goal.add(flowerBush(3.2, 1.4, 0.4));
+      goal.add(surfboard(0.8, -2.6, isl.mixed ? 0xffcf3a : isl.color, 0.4));
+      goal.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 3, 6), mat(0x3b3b3b), 0, 1.9, -2.4));
+      goal.add(mesh(new THREE.BoxGeometry(1.3, 0.8, 0.05), mat(isl.mixed ? 0xffcf3a : isl.color), 0.68, 3, -2.4));
+    }
     const trophy = shellMesh(); trophy.scale.setScalar(1.8); trophy.position.set(0, 1.4, 0.2); goal.add(trophy);
     trophy.userData.dyn = true;
     fx.push({ obj: trophy, kind: 'spin', phase: 0 });
     bake(goal);
     goal.position.set(0, 0, -(n + 1) * ROW - 3.5);
     runScene.add(goal);
-    foam(6.4, 0, goal.position.z, runScene);
+    if (!volcano) foam(6.4, 0, goal.position.z, runScene);
     runGoal = goal;
-    addGulls(runScene, 3);
+    if (!volcano) addGulls(runScene, 3);
     for (let i = fxStart; i < fx.length; i++) fx[i].scene = 'run';
     explorer = buildExplorer();
     explorer.position.set(0, 0.48, 0.5);
@@ -542,11 +549,12 @@
     const z = -(qi + 1) * ROW;
     stonesNow = q.opts.map((o, k) => {
       const g = new THREE.Group();
-      const s = mesh(new THREE.CylinderGeometry(1.15, 1.4, 2.6, 8), mat(0x6e5a54));
+      const lava = isVolcano(run.isl);
+      const s = mesh(new THREE.CylinderGeometry(1.15, 1.4, 2.6, 8), mat(lava ? 0x3a2b29 : 0x6e5a54));
       s.position.y = -0.95; g.add(s);
       const top = mesh(new THREE.CylinderGeometry(1.02, 1.02, 0.12, 8), mat(OPT_HEX[k], { emissive: OPT_HEX[k], emissiveIntensity: 0.2 }));
       top.position.y = 0.38; g.add(top);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.12, 6, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.12, 6, 20), new THREE.MeshBasicMaterial({ color: lava ? 0xffb238 : 0xffffff, transparent: true, opacity: 0.85 }));
       ring.rotation.x = Math.PI / 2; ring.position.y = -0.3; g.add(ring);
       const sp = labelSprite(o.t, OPT_COL[k], LETTERS[k]);
       sp.position.set(0, 1.9, 0); g.add(sp);
@@ -664,7 +672,10 @@
     sparkle: { shape: 'star', cols: [0xffd23f, 0xffe98a, 0xffffff], n: 26, up: [2, 5], spread: 2.4, g: 3, life: [0.8, 1.3], size: [0.22, 0.42], spin: true },
     confetti: { shape: 'square', cols: [0xff6b4a, 0xffb238, 0x9b5de5, 0x2fbf4a, 0xff4f8b, 0x19c3c0], n: 90, up: [5, 9], spread: 5, g: 6, life: [1.6, 2.4], size: [0.2, 0.32], spin: true },
     bubbles: { shape: 'ring', cols: [0xffffff, 0xd8fbff], n: 12, up: [0.8, 1.6], spread: 0.8, g: -1.2, life: [0.9, 1.4], size: [0.12, 0.26] },
-    dizzy: { shape: 'star', cols: [0xffd23f], n: 0 }
+    dizzy: { shape: 'star', cols: [0xffd23f], n: 0 },
+    ember: { shape: 'dot', cols: [0xffb238, 0xff6a1a, 0xffe066], n: 10, up: [0.6, 1.6], spread: 0.6, g: -0.6, life: [1.6, 2.6], size: [0.08, 0.16] },
+    fire: { shape: 'dot', cols: [0xfff2a0, 0xffb238, 0xff6a1a, 0xe2412f], n: 30, up: [1.5, 4], spread: 2.2, g: -1, life: [0.4, 0.8], size: [0.25, 0.5] },
+    ash: { shape: 'dot', cols: [0x3a3330, 0x5a524e, 0x777070], n: 14, up: [1, 2.4], spread: 0.8, g: -0.4, life: [0.9, 1.5], size: [0.2, 0.38] }
   };
   const _c = has3D ? new THREE.Color() : null;
   function emit(scene, kind, pos, mult = 1) {
@@ -889,6 +900,9 @@
     const ro = new ResizeObserver(resize); ro.observe($('stage'));
     resize();
     renderer.domElement.addEventListener('click', onCanvasClick);
+    renderer.domElement.addEventListener('pointerdown', e => houseDown(e));
+    addEventListener('pointermove', e => houseMove(e));
+    addEventListener('pointerup', () => houseUp());
     renderer.domElement.addEventListener('mousemove', e => { setPointer(e); hoverDirty = true; });   // checked once per frame
     graphicsLabel();
     try { makeIcons(); } catch (e) { /* the plain icons stay */ }
@@ -954,6 +968,17 @@
     for (let i = 0; i < 6; i++) { const lf = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 6), new THREE.MeshStandardMaterial({ color: 0x2fbf4a, roughness: 0.6 })); const a = i / 6 * Math.PI * 2; lf.scale.set(1.3, 0.18, 0.45); lf.position.set(0.13 + Math.cos(a) * 0.2, 0.9, Math.sin(a) * 0.2); lf.rotation.set(0, -a, -0.35); g.add(lf); }
     g.rotation.set(0.35, 0.3, 0); g.position.y = -0.3;
     set('island', iconShot(g, { dist: 3.7 }));
+    // a gold chest for the inventory and a little beach house
+    const ch = makeChest('gold'); ch.rotation.y = -0.5; ch.position.y = -0.6;
+    set('bag', iconShot(ch, { dist: 4.4, up: 1.4 }));
+    g = new THREE.Group();
+    const M2 = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 });
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.75, 0.9), M2(0xffe3b8)); walls.position.y = 0.375; g.add(walls);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.6, 4), M2(0xe2412f)); roof.position.y = 1.05; roof.rotation.y = Math.PI / 4; g.add(roof);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.45, 0.04), M2(0x8a4f24)); door.position.set(0, 0.23, 0.46); g.add(door);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.04), M2(0x7fd8f0)); win.position.set(0.33, 0.48, 0.46); g.add(win);
+    g.rotation.set(0.15, -0.5, 0); g.position.y = -0.55;
+    set('house', iconShot(g, { dist: 3.4, up: 0.4 }));
     document.documentElement.classList.add('icons3d');
   }
   function refreshPortrait() {   // your own character's face on the Wardrobe button and your name tag
@@ -1024,6 +1049,8 @@
       else if (f.kind === 'smoke') { const k = (time * 0.18 + ph) % 1; o.position.set(Math.sin(k * 6 + ph * 9) * 0.6, f.base + k * 6, Math.cos(k * 5) * 0.4); o.scale.setScalar(0.6 + k * 2); o.material.opacity = 0.75 * (1 - k); }
       else if (f.kind === 'spin') { o.rotation.y = time * 1.5; }
       else if (f.kind === 'fall') { o.material.opacity = 0.7 + Math.sin(time * 8 + ph) * 0.1; }
+      else if (f.kind === 'lavafall') { o.material.color.setHSL(0.05 + Math.sin(time * 3 + ph) * 0.015, 1, 0.5 + Math.sin(time * 5 + ph) * 0.05); }
+      else if (f.kind === 'bigsmoke') { const k = (time * 0.08 + ph) % 1; o.position.set(Math.sin(k * 5 + ph * 9) * 2, f.base + k * 14, f.z + Math.cos(k * 4) * 1.5); o.scale.setScalar(0.7 + k * 2.4); o.material.opacity = 0.6 * (1 - k); }
       else if (f.kind === 'splash') { o.scale.setScalar(0.8 + Math.abs(Math.sin(time * 4 + ph)) * 0.6); }
       else if (f.kind === 'gull') {
         const u = o.userData, a = time * u.speed + u.phase;
@@ -1033,7 +1060,7 @@
         u.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (0.3 + Math.sin(time * 6 + u.phase) * 0.5); });
       }
     }
-    if (camera.view && camera.view.enabled && !(wardScene && activeScene === wardScene)) camera.clearViewOffset();   // only the wardrobe shifts the view
+    if (camera.view && camera.view.enabled && !(wardScene && activeScene === wardScene) && !(houseScene && activeScene === houseScene)) camera.clearViewOffset();   // only the wardrobe shifts the view
     if (activeScene === mapScene) {
       if (!reduce) mapAngle += dt * 0.04;
       camera.position.set(Math.cos(mapAngle) * 38, 24, Math.sin(mapAngle) * 38);
@@ -1041,6 +1068,8 @@
       islandMeshes.forEach((g, i) => { const f = g.userData.flag; if (f && !reduce) f.rotation.y = Math.sin(time * 3 + i) * 0.25; });
       mapScene.children.forEach(c => { if (c.userData.cloud) { const a = Math.atan2(c.position.z, c.position.x) + c.userData.cloud * dt; const r = Math.hypot(c.position.x, c.position.z); c.position.x = Math.cos(a) * r; c.position.z = Math.sin(a) * r; } });
       placeTags();
+    } else if (houseScene && activeScene === houseScene) {
+      houseFrame(dt, time);
     } else if (chestScene && activeScene === chestScene) {
       chestFrame(dt, time);
     } else if (wardScene && activeScene === wardScene) {
@@ -1064,7 +1093,8 @@
     if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake = Math.max(0, shake - dt * 1.6); }
     if (activeScene === runScene && explorer && !reduce) {
       fishClock -= dt;
-      if (fishClock <= 0) { fishClock = 6 + Math.random() * 6; jumpFish(runScene, (Math.random() < 0.5 ? -1 : 1) * (4.5 + Math.random() * 1.5), explorer.position.z - 6 - Math.random() * 8); }
+      if (run && isVolcano(run.isl)) { if (Math.random() < dt * 3) emit(runScene, 'ember', new THREE.Vector3((Math.random() - 0.5) * 12, 0.1, explorer.position.z - 3 - Math.random() * 12), 0.3); }
+      else if (fishClock <= 0) { fishClock = 6 + Math.random() * 6; jumpFish(runScene, (Math.random() < 0.5 ? -1 : 1) * (4.5 + Math.random() * 1.5), explorer.position.z - 6 - Math.random() * 8); }
       if (run && run.state === 'ask') explorer.userData.arms.forEach(([a, sx]) => { a.rotation.z = sx * (0.35 + Math.sin(time * 4) * 0.12); });
     }
     // the sun's shadow box follows the hero, so a small shadow map stays sharp
@@ -1352,7 +1382,7 @@
         stonesNow.forEach((s, j) => { if (j !== k) { const y0 = s.position.y; tween(0.7, t => { s.position.y = y0 - 2.5 * t; }, () => dropObj(s)); } });
         st.children[1].material.emissiveIntensity = 0.8;
         showFb();
-      } else { hudPop(out ? 'Out of lives!' : '−1 life', 'bad'); crocScene(st, dest, stonesNow, k, rightK, showFb, out); }
+      } else { hudPop(out ? 'Out of lives!' : '−1 life', 'bad'); (isVolcano(run.isl) && has3D ? dragonScene : crocScene)(st, dest, stonesNow, k, rightK, showFb, out); }
     });
   }
 
@@ -1595,7 +1625,7 @@
     stopClock();
     playing(false);
     ['feedback', 'qcard', 'answers', 'bonus'].forEach(id => $(id).classList.add('hidden'));
-    $('chestBtn').classList.add('hidden');
+    $('chestBtn').classList.add('hidden'); $('chestLater').classList.add('hidden');
     const seconds = (performance.now() - run.t0) / 1000;
     const rows = answerRows();
     const local = B.rules.score(run.isl.id, rows, seconds);
@@ -1635,6 +1665,7 @@
     $('rtext').textContent = (need + master).trim();
     $('rbest').textContent = run.restarts ? `Back to a checkpoint ${run.restarts} time${run.restarts > 1 ? 's' : ''}` : run.best >= 3 ? `Best streak: ${run.best} in a row` : '';
     const box = $('runlock'); box.innerHTML = ''; box.classList.add('hidden');
+    if (!res.trophies) showTrophies([]);
     (unlocked || []).forEach(key => {
       const it = AVATAR.find('species', key.split(':')[1]); if (!it) return;
       box.classList.remove('hidden');
@@ -1671,6 +1702,8 @@
     r.updated = Date.now();
     if (typeof res.balance === 'number') r.coins = res.balance; else r.coins = (r.coins || 0) + res.coins;
     (res.unlocked || []).forEach(k => { if (!r.unlocked.includes(k)) r.unlocked.push(k); });
+    r.trophies = r.trophies || [];
+    (res.trophies || []).forEach(k => { if (!r.trophies.includes(k)) r.trophies.push(k); });
     refreshAll();
   }
   async function saveNow() {
@@ -1679,13 +1712,14 @@
     if (!pending) return;
     if (pending.unsaved) {
       // preview, or the game could not be started on the server: rewards stay on this screen only
-      const res = Object.assign({}, pending.local, { unlocked: [] });
+      const res = Object.assign({}, pending.local, { unlocked: [], trophies: B.mode === 'preview' ? B.rules.trophiesFor(pending.island, pending.local, rec().trophies) : [] });
       const sp = AVATAR.speciesFor(pending.island);
       if (B.mode === 'preview' && sp && res.right === res.total && !run.lost.length && !rec().unlocked.includes('species:' + sp.id)) res.unlocked = ['species:' + sp.id];
       applyResult(res);
       if (res.unlocked.length) showResult(res, res.unlocked);
+      showTrophies(res.trophies);
       note.textContent = B.mode === 'preview' ? 'Preview mode: this score is not saved.' : 'This game was not saved.';
-      if (B.mode === 'preview') offerChest(null, B.rules.chestFor(res.stars));
+      if (B.mode === 'preview') offerChest(null, B.rules.chestFor(res.stars), pending.island);
       pending = null; return;
     }
     note.textContent = 'Saving…';
@@ -1693,7 +1727,8 @@
       const res = await B.finishRun(pending.token, pending.rows);
       applyResult(res);
       if (run && run.state === 'done') showResult(res, res.unlocked);   // the database's numbers are the ones that count
-      if (res.run_id && res.chest) offerChest(res.run_id, res.chest);
+      showTrophies(res.trophies);
+      if (res.run_id && res.chest) offerChest(res.run_id, res.chest, pending.island);
       pending = null;
       note.textContent = 'Saved to your class record.';
     } catch (e) { note.textContent = 'Not saved yet: ' + e.message; retry.classList.remove('hidden'); }
@@ -1776,12 +1811,222 @@
   $('progressBtn').addEventListener('click', openProgress);
   $('closeProgress').addEventListener('click', () => $('progress').classList.add('hidden'));
 
+  // ---------------- Exam Volcano: a lava river, dark rock, embers, and a little dragon instead of the croc ----------------
+  const isVolcano = isl => !!(isl && isl.mixed);
+  // lava: dark crust with glowing cracks that slowly flow; the pattern is worked out on the graphics card
+  function makeLava(scene, size, cx = 0, cz = 0) {
+    const g = new THREE.PlaneGeometry(size, size, 60, 60);
+    g.rotateX(-Math.PI / 2);
+    const m = new THREE.MeshStandardMaterial({ color: 0x1a0a06, roughness: 0.9, metalness: 0, emissive: 0xff5a00, flatShading: false });
+    const uni = { uTime: { value: 0 }, uAmp: { value: reduce ? 0 : 1 } };
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, uni);
+      sh.vertexShader = 'uniform float uTime;\nuniform float uAmp;\nvarying vec3 vLava;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvLava = position;\ntransformed.y += uAmp * (sin(position.x * 0.5 + uTime * 0.7) * 0.06 + cos(position.z * 0.4 + uTime * 0.5) * 0.06);');
+      sh.fragmentShader = 'uniform float uTime;\nvarying vec3 vLava;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        vec2 p = vLava.xz;
+        float n = sin(p.x * 0.85 + uTime * 0.35) * 0.5 + sin(p.y * 0.6 - uTime * 0.55 + sin(p.x * 0.45)) * 0.5 + sin((p.x + p.y) * 1.6 + uTime * 0.9) * 0.22;
+        float glow = 1.0 - smoothstep(0.05, 0.42, abs(n));
+        float pulse = 0.85 + 0.15 * sin(uTime * 2.0 + p.x * 0.3);
+        totalEmissiveRadiance = mix(vec3(0.55, 0.08, 0.0), vec3(1.0, 0.62, 0.12), glow) * (0.35 + glow * 1.1) * pulse;`);
+    };
+    const lava = new THREE.Mesh(g, m);
+    lava.position.set(cx, -0.05, cz);
+    lava.frustumCulled = false;
+    scene.add(lava);
+    water.push({ mesh: lava, uni });
+    return lava;
+  }
+  function volcanoSky(scene) {
+    const cv = document.createElement('canvas'); cv.width = 4; cv.height = 256;
+    const c = cv.getContext('2d'), gr = c.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, '#2a0f1e'); gr.addColorStop(0.45, '#6b1d1d'); gr.addColorStop(0.8, '#d4521c'); gr.addColorStop(1, '#ffa040');
+    c.fillStyle = gr; c.fillRect(0, 0, 4, 256);
+    if (scene.background && scene.background.dispose) scene.background.dispose();
+    scene.background = new THREE.CanvasTexture(cv);
+    scene.fog = new THREE.Fog(0x5a1e16, 18, 62);
+    scene.children.forEach(o => {
+      if (o.isHemisphereLight) { o.color.setHex(0xffc8a0); o.groundColor.setHex(0xff4a10); o.intensity = 0.7; }
+      if (o.isDirectionalLight) { o.color.setHex(0xffb070); o.intensity = 0.9; }
+    });
+  }
+  function basaltWall(scene, side, z0, z1, decor) {
+    for (let z = z0; z > z1; z -= 3.2) {
+      const h = 3.5 + Math.random() * 4, w = 3 + Math.random() * 2, x = side * (8.5 + Math.random() * 1.5);
+      decor.add(mesh(new THREE.BoxGeometry(w, h, 3.4), mat(Math.random() < 0.5 ? 0x3a2b29 : 0x2b2120), x, h / 2 - 0.4, z));
+      decor.add(mesh(new THREE.BoxGeometry(w + 0.3, 0.35, 3.6), mat(0x4a3a36), x, h - 0.25, z));
+      // glowing cracks down the rock face
+      if (Math.random() < 0.6) decor.add(mesh(new THREE.BoxGeometry(0.12, h * 0.7, 0.12), mat(0xff6a1a, { emissive: 0xff5000, emissiveIntensity: 1 }), x - side * (w / 2 + 0.02), h * 0.4, z + (Math.random() - 0.5) * 2));
+      if (Math.random() < 0.3) { const sp = mesh(new THREE.ConeGeometry(0.5, 1.4, 5), mat(0x2b2120), x, h + 0.4, z); sp.rotation.z = (Math.random() - 0.5) * 0.4; decor.add(sp); }
+    }
+  }
+  function lavaFall(scene, side, z) {
+    const x = side * 7.1;
+    const fall = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 6.2), new THREE.MeshBasicMaterial({ color: 0xff7a1a, side: THREE.DoubleSide }));
+    fall.position.set(x, 2.7, z); fall.rotation.y = side * Math.PI / 2;
+    scene.add(fall);
+    fx.push({ obj: fall, kind: 'lavafall', phase: Math.random() * 6 });
+  }
+  function bigVolcano(scene, z) {   // the mountain at the end of the ride, smoking
+    const g = new THREE.Group();
+    g.add(mesh(new THREE.CylinderGeometry(4, 16, 16, 12), mat(0x3a2b29), 0, 7.6, 0));
+    g.add(mesh(new THREE.CylinderGeometry(3.6, 4.2, 0.6, 12), mat(0xff6a1a, { emissive: 0xff5000, emissiveIntensity: 1 }), 0, 15.5, 0));
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.4; const st = mesh(new THREE.BoxGeometry(0.5, 12, 0.3), mat(0xff6a1a, { emissive: 0xff4a00, emissiveIntensity: 0.9 }), Math.cos(a) * 9, 7, Math.sin(a) * 9 + 2); st.rotation.set(Math.sin(a) * 0.5, -a, -Math.cos(a) * 0.5); g.add(st); }
+    bake(g);
+    g.position.set(0, -0.5, z);
+    scene.add(g);
+    for (let k = 0; k < 5; k++) { const p = new THREE.Mesh(new THREE.SphereGeometry(1.6, 7, 6), new THREE.MeshStandardMaterial({ color: 0x5a4a48, transparent: true, opacity: 0.6, flatShading: true })); p.position.set(0, 16, z); scene.add(p); fx.push({ obj: p, kind: 'bigsmoke', phase: k / 5, base: 15.5, z }); }
+  }
+  // build the volcano version of the ride; called from buildRunScene
+  function buildVolcanoRide(len, decor) {
+    volcanoSky(runScene);
+    makeLava(runScene, Math.max(160, len * 1.4), 0, -len / 2);
+    basaltWall(runScene, -1, 4, -len + 6, decor);
+    basaltWall(runScene, 1, 4, -len + 6, decor);
+    lavaFall(runScene, -1, -ROW * 3);
+    lavaFall(runScene, 1, -ROW * 7.5);
+    // a stone start ledge with two torches
+    decor.add(mesh(new THREE.BoxGeometry(4.4, 0.4, 3.4), mat(0x4a3a36), 0, 0.3, 0.6));
+    decor.add(torch(-1.9, -0.8, 0.5)); decor.add(torch(1.9, -0.8, 0.5));
+    bigVolcano(runScene, -len - 14);
+  }
+  function volcanoGoal(goal, isl) {
+    goal.add(mesh(new THREE.CylinderGeometry(5.5, 6.2, 0.8, 12), mat(0x3a2b29), 0, 0, 0));
+    goal.add(mesh(new THREE.CylinderGeometry(5.0, 5.0, 0.06, 12), mat(0x5a4642), 0, 0.42, 0));
+    goal.add(torch(-1.4, 1.6, 0.4)); goal.add(torch(1.4, 1.6, 0.4)); goal.add(torch(-3.6, -1.2, 0.4)); goal.add(torch(3.6, -1.2, 0.4));
+    for (const [x, z] of [[-3, -2.6], [3.2, -2.4], [-4.2, 1.8]]) { const r = mesh(new THREE.DodecahedronGeometry(0.8), mat(0x2b2120), x, 0.6, z); r.scale.y = 0.7; goal.add(r); }
+    goal.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 3, 6), mat(0x1b1410), 0, 1.9, -2.4));
+    goal.add(mesh(new THREE.BoxGeometry(1.3, 0.8, 0.05), mat(0xffcf3a, { emissive: 0x7a3a00, emissiveIntensity: 0.4 }), 0.68, 3, -2.4));
+  }
+
+  // ---------- the mini dragon: small, round and cross, all cartoon ----------
+  function buildMiniDragon() {
+    const put = (parent, m) => { parent.add(m); return m; };
+    const g = new THREE.Group();   // faces +z, towards the camera
+    const scale = mat(0x7a2bd6, { flatShading: false, roughness: 0.5 }), belly = mat(0xffc35a, { flatShading: false }), horn = mat(0xfff3d6, { flatShading: false });
+    const wingM = mat(0xff5a3d, { flatShading: false, side: THREE.DoubleSide }), black = mat(0x120a10, { flatShading: false });
+    const eyeM = mat(0xfff06a, { flatShading: false, emissive: 0xffb000, emissiveIntensity: 0.6 });
+    const body = mesh(new THREE.SphereGeometry(0.7, 18, 14), scale); body.scale.set(1, 1.05, 1.15); g.add(body);
+    const bel = mesh(new THREE.SphereGeometry(0.55, 16, 12), belly, 0, -0.08, 0.32); bel.scale.set(0.95, 1, 0.6); g.add(bel);
+    const head = new THREE.Group(); head.position.set(0, 0.75, 0.45); g.add(head);
+    head.add(mesh(new THREE.SphereGeometry(0.5, 18, 14), scale));
+    const snout = mesh(new THREE.SphereGeometry(0.32, 14, 10), scale, 0, -0.08, 0.42); snout.scale.set(1.1, 0.75, 1); head.add(snout);
+    const jaw = new THREE.Group(); jaw.position.set(0, -0.2, 0.25); head.add(jaw);
+    const lj = mesh(new THREE.SphereGeometry(0.26, 12, 8), belly, 0, -0.04, 0.2); lj.scale.set(1.05, 0.45, 1); jaw.add(lj);
+    for (const sx of [-1, 1]) {
+      head.add(mesh(new THREE.SphereGeometry(0.15, 12, 10), eyeM, sx * 0.2, 0.14, 0.38));
+      head.add(mesh(new THREE.BoxGeometry(0.04, 0.16, 0.04), black, sx * 0.2, 0.14, 0.52));
+      const br = mesh(new THREE.BoxGeometry(0.24, 0.06, 0.08), black, sx * 0.19, 0.3, 0.42); br.rotation.z = sx * 0.5; head.add(br);   // cross brows
+      const h = mesh(new THREE.ConeGeometry(0.07, 0.36, 8), horn, sx * 0.25, 0.5, -0.05); h.rotation.set(-0.4, 0, -sx * 0.4); head.add(h);
+      head.add(mesh(new THREE.SphereGeometry(0.04, 6, 5), black, sx * 0.1, -0.02, 0.74));   // nostrils
+      put(head, mesh(new THREE.ConeGeometry(0.035, 0.1, 4), horn, sx * 0.14, -0.2, 0.62)).rotation.x = Math.PI;
+    }
+    const wings = [];
+    for (const sx of [-1, 1]) {
+      const w = new THREE.Group(); w.position.set(sx * 0.5, 0.35, -0.2); g.add(w);
+      const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(1.3, 0.5); sh.lineTo(1.15, 0.05); sh.lineTo(1.4, -0.25); sh.lineTo(0.9, -0.2); sh.lineTo(0.8, -0.55); sh.lineTo(0.4, -0.3); sh.closePath();
+      const wm = new THREE.Mesh(new THREE.ShapeGeometry(sh), wingM); wm.scale.x = sx; wm.castShadow = true; w.add(wm);
+      w.userData.dyn = true; wings.push([w, sx]);
+    }
+    for (let i = 0; i < 4; i++) put(g, mesh(new THREE.ConeGeometry(0.08, 0.22, 4), horn, 0, 0.85 - i * 0.3, -0.55 - i * 0.12)).rotation.x = -0.5;
+    const tail = mesh(new THREE.ConeGeometry(0.18, 1.0, 10), scale, 0, -0.35, -0.9); tail.rotation.x = -1.9; g.add(tail);
+    put(g, mesh(new THREE.ConeGeometry(0.14, 0.22, 3), wingM, 0, -0.6, -1.35)).rotation.x = -1.2;
+    for (const sx of [-1, 1]) put(g, mesh(new THREE.SphereGeometry(0.16, 10, 8), scale, sx * 0.35, -0.68, 0.15)).scale.set(1, 0.7, 1.3);
+    bake(head); head.userData.dyn = true; jaw.userData.dyn = true;
+    bake(g);
+    g.userData = { head, jaw, wings };
+    return g;
+  }
+  // the hero turns charcoal-black for a moment (cartoon style), then is restored
+  function char(target, on) {
+    target.traverse(o => {
+      if (!o.isMesh || !o.material || !o.material.color) return;
+      if (on) { if (!o.userData.col0) o.userData.col0 = o.material.color.clone(); o.material.color.setRGB(0.09, 0.07, 0.065); }
+      else if (o.userData.col0) { o.material.color.copy(o.userData.col0); delete o.userData.col0; }
+    });
+  }
+  function dragonScene(st, dest, stones, k, rightK, done, outOfLives) {
+    const good = stones[rightK];
+    const y0 = st.position.y;
+    stones.forEach((s2, j) => { if (j !== rightK && j !== k) { const yy = s2.position.y; tween(0.5, t => { s2.position.y = yy - 2.6 * t; }, () => dropObj(s2)); } });
+    const dr = buildMiniDragon();
+    const { head, jaw, wings } = dr.userData;
+    runScene.add(dr);
+    const from = new THREE.Vector3(dest.x + 7, 7, dest.z - 9), hover = new THREE.Vector3(dest.x + 0.4, 2.7, dest.z - 3.0), away = new THREE.Vector3(dest.x - 8, 9, dest.z - 12);
+    dr.position.copy(from);
+    // the fire: a flickering cone from the dragon's mouth to the hero
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffa020, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    const core = new THREE.Mesh(new THREE.ConeGeometry(0.25, 1, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    runScene.add(flame); runScene.add(core);
+    const mouth = new THREE.Vector3(), target = new THREE.Vector3(dest.x, 1.1, dest.z), dir = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    const fired = {};
+    const once = (key, fn) => { if (!fired[key]) { fired[key] = true; fn(); } };
+    const T = reduce ? 1.4 : 3.3;
+    tween(T, kk => {
+      const t = kk * 3.3;
+      const flap = Math.sin(t * 22) * 0.7;
+      wings.forEach(([w, sx]) => { w.rotation.y = sx * (0.2 + flap * 0.6); w.rotation.z = sx * flap * 0.3; });
+      if (t < 0.25) st.rotation.z = Math.sin(seg(t, 0, 0.25) * Math.PI * 6) * 0.09;
+      // 0.0–0.8 swoop in
+      if (t < 0.8) { const s = smooth(seg(t, 0, 0.8)); dr.position.lerpVectors(from, hover, s); dr.position.y += Math.sin(s * Math.PI) * 1.2; dr.lookAt(explorer.position.x, explorer.position.y + 1, explorer.position.z); }
+      if (t >= 0.05) once('roar', () => sfx('growl'));
+      // 0.8–1.05 a big breath in
+      if (t >= 0.8 && t < 1.05) { const b = seg(t, 0.8, 1.05); dr.scale.setScalar(1 + b * 0.15); head.rotation.x = -0.35 * b; dr.position.y = hover.y + Math.sin(t * 6) * 0.08; }
+      // 1.05–1.9 FIRE
+      if (t >= 1.05 && t < 1.9) {
+        const f = seg(t, 1.05, 1.9);
+        dr.scale.setScalar(1.15 - 0.15 * Math.min(1, f * 3));
+        head.rotation.x = 0.25; jaw.rotation.x = 0.6;
+        head.getWorldPosition(mouth); mouth.y -= 0.15;
+        dir.subVectors(target, mouth); const len = dir.length(); dir.normalize();
+        const flick = 0.9 + Math.random() * 0.25;
+        [flame, core].forEach((c, i) => {
+          c.position.copy(mouth).addScaledVector(dir, len / 2);
+          c.quaternion.setFromUnitVectors(up, dir.clone().negate());
+          c.scale.set((i ? 0.8 : 1.4) * flick * Math.min(1, f * 4), len, (i ? 0.8 : 1.4) * flick * Math.min(1, f * 4));
+          c.material.opacity = (i ? 0.9 : 0.65) * (f > 0.85 ? (1 - f) / 0.15 : 1);
+        });
+        if (Math.floor(t * 18) !== fired.puff) { fired.puff = Math.floor(t * 18); emit(runScene, 'fire', target, 0.35); }
+        shake = Math.max(shake, 0.06);
+      }
+      if (t >= 1.05) once('fire', () => { sfx('fire'); popText(runScene, 'CRISPY!', new THREE.Vector3(dest.x, 3.6, dest.z), '#fff2a0', '#a8361f', 1.25, 1.2); });
+      if (t >= 1.3) once('char', () => char(explorer, true));
+      // 1.9–2.6 the hero is a little cloud of soot, coughing; the dragon flies off laughing
+      if (t >= 1.9) {
+        flame.visible = core.visible = false; jaw.rotation.x = 0; head.rotation.x = 0;
+        const a = smooth(seg(t, 1.9, 2.7)); dr.position.lerpVectors(hover, away, a); dr.lookAt(away);
+        if (t < 2.7) { const c = Math.sin(t * 30) * Math.max(0, Math.sin(seg(t, 1.95, 2.6) * Math.PI)); explorer.userData.body.scale.set(1 + c * 0.05, 1 - c * 0.08, 1 + c * 0.05); }
+        if (Math.floor(t * 5) !== fired.smoke) { fired.smoke = Math.floor(t * 5); emit(runScene, 'ash', new THREE.Vector3(explorer.position.x, explorer.position.y + 1.4, explorer.position.z), 0.5); }
+      }
+      if (t >= 2.0) once('cough', () => sfx('cough'));
+      if (t >= 2.35) once('cough2', () => sfx('cough'));
+      if (t >= 2.6) once('sink', () => { const yy = st.position.y; tween(0.6, s => { if (st.parent) st.position.y = yy - 2.6 * s; }, () => dropObj(st)); emit(runScene, 'fire', new THREE.Vector3(dest.x, 0.2, dest.z), 0.6); });
+    }, () => {
+      dropObj(dr); dropObj(flame); dropObj(core);
+      explorer.userData.body.scale.set(1, 1, 1);
+      if (outOfLives) { char(explorer, false); done(); return; }
+      // a puff, the colours come back, and a hop onto the right stone
+      emit(runScene, 'sparkle', new THREE.Vector3(explorer.position.x, explorer.position.y + 1, explorer.position.z), 0.8);
+      char(explorer, false);
+      good.children[1].material.emissiveIntensity = 0.85;
+      sfx('pop');
+      jumpTo(new THREE.Vector3(good.position.x, 0.4, good.position.z), 0.75, () => {
+        explorer.userData.baseY = 0.4;
+        dizzy(explorer);
+        sfx('wrong');
+        done();
+      });
+    });
+  }
   // ---------------- wardrobe and shop ----------------
   // The student dresses their character here. Coins, purchases and unlocks are checked by the database;
   // this screen only shows them and asks for changes.
   let wardScene = null, wardModel = null, wardDrag = null, wardTurn = 0, wardIdle = 0;
   const ward = { draft: null, gender: null, tab: 'char', first: false, busy: false };
-  const SLOT_LABEL = AVATAR.SLOT_NAMES;
+  const SLOT_LABEL = Object.assign({ decor: 'House' }, AVATAR.SLOT_NAMES);
+  // everything in the shop: things to wear and things for the house
+  const allShopItems = () => AVATAR.shopItems().concat(HOUSE.DECOR.filter(d => d.price).map(d => ({ slot: 'decor', id: d.id, name: d.name, price: d.price, key: 'decor:' + d.id }))).sort((a, b) => a.price - b.price || a.name.localeCompare(b.name));
   const TAB_FOR = { species: 'char', skin: 'face', body: 'face', face: 'face', brows: 'face', eyes: 'face', eyeColor: 'face', mouth: 'face', cheeks: 'face', hair: 'hair', hairColor: 'hair', outfit: 'clothes', topColor: 'clothes', bottom: 'clothes', shoes: 'clothes', hat: 'extras', acc: 'extras' };
   const SWATCH = { skin: 1, body: 1, hairColor: 1, eyeColor: 1, topColor: 1 };
 
@@ -1888,7 +2133,7 @@
   function drawWardrobe() {
     const r = rec(), state = { owned: r.owned || [], unlocked: r.unlocked || [] }, d = ward.draft;
     $('wCoins').textContent = r.coins || 0;
-    document.querySelectorAll('.wtabs button').forEach(b => { const on = b.dataset.tab === ward.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    document.querySelectorAll('#wardrobe .wtabs button').forEach(b => { const on = b.dataset.tab === ward.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
     const body = $('wBody'); body.innerHTML = '';
     const human = d.species === 'human';
     if (ward.tab === 'char') {
@@ -1925,14 +2170,15 @@
       body.appendChild(group('Extras', 'acc', AVATAR.ACC, state));
     } else {
       const list = document.createElement('div'); list.className = 'shop';
-      AVATAR.shopItems().forEach(it => {
+      allShopItems().forEach(it => {
         const owned = state.owned.includes(it.key);
         const row = document.createElement('div'); row.className = 'shoprow' + (owned ? ' owned' : '');
         const t = document.createElement('div'); t.className = 'st';
         const nm = document.createElement('strong'); nm.textContent = it.name; const sl = document.createElement('small'); sl.textContent = SLOT_LABEL[it.slot];
         t.append(nm, sl);
         const b = document.createElement('button'); b.type = 'button';
-        if (owned) { b.className = 'ghost'; b.textContent = ward.draft[it.slot] === it.id ? 'Wearing' : 'Wear'; b.disabled = ward.draft[it.slot] === it.id; b.addEventListener('click', () => setDraft(it.slot, it.id)); }
+        if (owned && it.slot === 'decor') { b.className = 'ghost'; b.textContent = 'In your house'; b.addEventListener('click', () => { closeWardrobe(); openHouse(); }); }
+        else if (owned) { b.className = 'ghost'; b.textContent = ward.draft[it.slot] === it.id ? 'Wearing' : 'Wear'; b.disabled = ward.draft[it.slot] === it.id; b.addEventListener('click', () => setDraft(it.slot, it.id)); }
         else { b.className = 'buy'; b.textContent = `Buy · ${it.price}`; b.disabled = (r.coins || 0) < it.price || ward.busy; b.title = (r.coins || 0) < it.price ? `You need ${it.price - (r.coins || 0)} more coins` : ''; b.addEventListener('click', () => buy(it)); }
         row.append(t, b); list.appendChild(row);
       });
@@ -1948,13 +2194,13 @@
       if (B.mode === 'supabase') { const res = await B.buyItem(it.key); r.coins = res.balance; r.owned = res.owned; }
       else { r.coins -= it.price; r.owned = (r.owned || []).concat(it.key); }
       sfx('win'); hudPop(`${it.name} is yours!`, 'good');
-      ward.draft[it.slot] = it.id; wardRefreshModel();
+      if (it.slot !== 'decor') { ward.draft[it.slot] = it.id; wardRefreshModel(); }
       refreshAll();
     } catch (e) { $('wErr').textContent = e.message; }
     ward.busy = false;
     drawWardrobe();
   }
-  document.querySelectorAll('.wtabs button').forEach(b => b.addEventListener('click', () => { ward.tab = b.dataset.tab; drawWardrobe(); }));
+  document.querySelectorAll('#wardrobe .wtabs button').forEach(b => b.addEventListener('click', () => { ward.tab = b.dataset.tab; drawWardrobe(); }));
   $('wGender').addEventListener('change', () => {
     ward.gender = $('wGender').value || null;
     if (ward.first && ward.draft.species === 'human') { ward.draft.hair = AVATAR.defaults(ward.gender).hair; wardRefreshModel(); drawWardrobe(); }
@@ -1983,8 +2229,15 @@
   // One chest per finished game. The database picks what is inside, so it can't be chosen or opened twice.
   const CHEST_NAME = { wood: 'Wooden', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
   let chest = null;   // { runId, tier, opened }
-  function offerChest(runId, tier) {
-    chest = { runId, tier, opened: false };
+  function offerChest(runId, tier, island) {
+    chest = { runId, tier, opened: false, from: 'result' };
+    const r = rec();
+    if (r) {   // every chest also waits in the inventory until it is opened
+      r.chests = r.chests || [];
+      if (runId && !r.chests.some(c => c.run === runId)) r.chests.push({ run: runId, tier, i: island, t: Date.now() });
+      if (!runId) { chest.local = { run: null, tier, i: island, t: Date.now(), local: true }; r.chests.push(chest.local); }
+    }
+    $('chestLater').classList.remove('hidden');
     const b = $('chestBtn');
     b.className = 'chestbtn ' + tier;
     $('chestLabel').textContent = `Open your ${CHEST_NAME[tier]} chest!`;
@@ -1994,7 +2247,7 @@
     const r = rec(), R = { wood: [25, 26, 0, 0], bronze: [50, 51, 300, 0.25], silver: [100, 76, 600, 0.5], gold: [175, 126, 1250, 1] }[tier];
     const coins = R[0] + Math.floor(Math.random() * R[1]);
     let item = null;
-    if (Math.random() < R[3]) { const pool = AVATAR.shopItems().filter(it => it.price <= R[2] && !(r.owned || []).includes(it.key)); if (pool.length) item = pick(pool).key; }
+    if (Math.random() < R[3]) { const pool = allShopItems().filter(it => it.price <= R[2] && !(r.owned || []).includes(it.key)); if (pool.length) item = pick(pool).key; }
     return { tier, coins, item, balance: (r.coins || 0) + coins, owned: item ? (r.owned || []).concat(item) : (r.owned || []) };
   }
   // ---------- the chest as a real 3D model: it jumps, spins, opens, and coins and the prize fly out ----------
@@ -2062,8 +2315,16 @@
       chestScene.add(c); c3.coins.push(c);
     }
   }
-  function chestPrize(key) {   // the prize itself: your own character wearing the new item
+  function chestPrize(key) {   // the prize itself: your own character wearing the new item, or the new thing for your house
     const r = rec(), [slot, id] = key.split(':');
+    if (slot === 'decor') {
+      const d = HOUSE.buildDecor(THREE, id), b = new THREE.Box3().setFromObject(d), sz = b.getSize(new THREE.Vector3());
+      d.scale.setScalar(1.3 / Math.max(sz.x, sz.y, sz.z, 0.3));
+      const holder = new THREE.Group(); holder.add(d);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffe98a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+      ring.rotation.x = Math.PI / 2; holder.add(ring); holder.userData.ring = ring;
+      return holder;
+    }
     const look = AVATAR.clean(r && r.avatar, r && r.gender);
     if (slot !== 'species' && AVATAR.find(slot, id)) look[slot] = id;
     const g = AVATAR.build(THREE, look, bake);
@@ -2154,7 +2415,7 @@
       const [slot, id] = res.item.split(':'); const it = AVATAR.find(slot, id);
       const d = document.createElement('div'); d.className = 'lootitem';
       const b = document.createElement('b'); b.textContent = it ? it.name : res.item;
-      const sm = document.createElement('small'); sm.textContent = 'New ' + (SLOT_LABEL[slot] || 'item').toLowerCase() + ' for your wardrobe';
+      const sm = document.createElement('small'); sm.textContent = slot === 'decor' ? 'New thing for your house' : 'New ' + (SLOT_LABEL[slot] || 'item').toLowerCase() + ' for your wardrobe';
       d.append(b, sm); d.style.animationDelay = '.5s'; loot.appendChild(d);
     }
     $('chestTitle').textContent = res.item ? 'Treasure!' : 'Nice haul!';
@@ -2196,6 +2457,7 @@
     await wait;
     chest.opening = false;
     if (err) {
+      if (/already open|no chest/i.test(err.message)) { const rr = rec(); rr.chests = (rr.chests || []).filter(c => c.run !== chest.runId); }
       if (three) { c3.phase = 'idle'; c3.chest.position.y = 0.32; c3.chest.rotation.y = 0; }
       $('chestErr').textContent = err.message; $('chestTitle').textContent = 'The chest is stuck.'; $('chestDone').textContent = 'Close'; $('chestDone').classList.remove('hidden');
       if (/already open|no chest|washed/i.test(err.message)) chest.opened = true;
@@ -2204,6 +2466,7 @@
     chest.opened = true;
     const r = rec();
     r.coins = res.balance; r.owned = res.owned || r.owned;
+    r.chests = (r.chests || []).filter(c => chest.local ? c !== chest.local : c.run !== chest.runId);
     if (three) { c3.res = res; c3.ready = true; const mine = c3; setTimeout(() => { if (c3 === mine && !mine.shown) { mine.shown = true; showLoot(res); } }, reduce ? 300 : 1400); }
     else {
       // no 3D on this computer: the lid flies up, a flash, then the loot shows one by one
@@ -2213,9 +2476,9 @@
       showLoot(res);
     }
     refreshAll();
-    $('chestBtn').classList.add('hidden');
+    $('chestBtn').classList.add('hidden'); $('chestLater').classList.add('hidden');
     chest.item = res.item;
-    setTimeout(() => { $('chestDone').textContent = res.item ? 'Collect and try it on' : 'Collect'; $('chestDone').classList.remove('hidden'); $('chestDone').focus({ preventScroll: true }); }, reduce ? 0 : 1500);
+    setTimeout(() => { $('chestDone').textContent = res.item ? (res.item.startsWith('decor:') ? 'Collect and put it in my house' : 'Collect and try it on') : 'Collect'; $('chestDone').classList.remove('hidden'); $('chestDone').focus({ preventScroll: true }); }, reduce ? 0 : 1500);
   }
   function leaveChest() {
     $('chest').classList.add('hidden');
@@ -2230,11 +2493,311 @@
   $('chestBtn').addEventListener('click', openChestUI);
   $('chestDone').addEventListener('click', e => {
     e.stopPropagation();
-    const item = chest && chest.opened ? chest.item : null;
+    const item = chest && chest.opened ? chest.item : null, from = chest && chest.from;
     leaveChest();
-    if (item) { const slot = item.split(':')[0]; endRun(true); showMap(); openWardrobe(TAB_FOR[slot] || 'shop', item); chest = null; return; }
+    if (item) { const slot = item.split(':')[0]; if (run) endRun(true); showMap(); chest = null; if (slot === 'decor') openHouse('decor'); else openWardrobe(TAB_FOR[slot] || 'shop', item); return; }
+    if (from === 'inventory') { chest = null; openInventory('chests'); return; }
     $('result').classList.remove('hidden');
   });
+  // ---------------- inventory: chests to open, trophies and everything collected ----------------
+  const inv = { tab: 'chests' };
+  const iconCache = {};
+  function trophyIcon(id) {   // a small 3D picture of a trophy, made once
+    if (iconCache['t:' + id] !== undefined) return iconCache['t:' + id];
+    let url = null;
+    if (has3D && renderer) { try { const g = HOUSE.buildTrophy(THREE, id); g.rotation.y = -0.35; g.position.y = -0.55; url = iconShot(g, { dist: 2.6, up: 0.3, size: 128 }); } catch (e) { url = null; } }
+    return (iconCache['t:' + id] = url);
+  }
+  function chestIcon(tier) {
+    if (iconCache['c:' + tier] !== undefined) return iconCache['c:' + tier];
+    let url = null;
+    if (has3D && renderer) { try { const g = makeChest(tier); g.rotation.y = -0.45; g.position.y = -0.55; url = iconShot(g, { dist: 4.4, up: 1.2, size: 128 }); } catch (e) { url = null; } }
+    return (iconCache['c:' + tier] = url);
+  }
+  function decorIcon(id) {
+    if (iconCache['d:' + id] !== undefined) return iconCache['d:' + id];
+    let url = null;
+    if (has3D && renderer) { try { const g = HOUSE.buildDecor(THREE, id); const b = new THREE.Box3().setFromObject(g), sz = b.getSize(new THREE.Vector3()), k = 1.3 / Math.max(sz.x, sz.y, sz.z, 0.3); g.scale.setScalar(k); g.position.y = -sz.y * k / 2; g.rotation.y = -0.5; url = iconShot(g, { dist: 3.2, up: 0.9, size: 128 }); } catch (e) { url = null; } }
+    return (iconCache['d:' + id] = url);
+  }
+  function picture(url, cls) {
+    const d = document.createElement('div'); d.className = 'pic ' + (cls || '');
+    if (url) d.style.backgroundImage = `url("${url}")`;
+    return d;
+  }
+  const islandName = id => (ISL.find(x => x.id === id) || {}).name || 'All islands';
+  function openInventory(tab) {
+    if (run) return;
+    inv.tab = tab || inv.tab;
+    $('inventory').classList.remove('hidden');
+    drawInventory();
+    $('invClose').focus({ preventScroll: true });
+  }
+  function closeInventory() { $('inventory').classList.add('hidden'); }
+  function drawInventory() {
+    const r = rec(); if (!r) return;
+    document.querySelectorAll('.invtabs button').forEach(b => { const on = b.dataset.tab === inv.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    const body = $('invBody'); body.innerHTML = '';
+    const chests = r.chests || [], tro = r.trophies || [];
+    const all = HOUSE.trophyList();
+    $('invSub').textContent = `${chests.length} chest${chests.length === 1 ? '' : 's'} to open · ${tro.length} of ${all.length} trophies · ${r.coins || 0} coins`;
+    if (inv.tab === 'chests') {
+      if (!chests.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No chests waiting. Finish an island to win one: more stars give a better chest.'; body.appendChild(p); return; }
+      const grid = document.createElement('div'); grid.className = 'invgrid';
+      chests.slice().sort((a, b) => b.t - a.t).forEach(c => {
+        const card = document.createElement('div'); card.className = 'invcard chestcard ' + c.tier;
+        const nm = document.createElement('strong'); nm.textContent = `${CHEST_NAME[c.tier]} chest`;
+        const sm = document.createElement('small'); sm.textContent = `${islandName(c.i)}${c.t ? ' · ' + new Date(c.t).toLocaleDateString() : ''}`;
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'next'; b.textContent = 'Open';
+        b.addEventListener('click', () => { closeInventory(); chest = { runId: c.run, tier: c.tier, opened: false, from: 'inventory', local: c.local }; openChestUI(); });
+        card.append(picture(chestIcon(c.tier), 'chestpic'), nm, sm, b);
+        grid.appendChild(card);
+      });
+      body.appendChild(grid);
+    } else if (inv.tab === 'trophies') {
+      const groups = ISL.map(i => ({ id: i.id, name: i.name })).concat([{ id: 'all', name: 'Big goals' }]);
+      groups.forEach(gp => {
+        const h = document.createElement('h4'); h.textContent = gp.name; body.appendChild(h);
+        const grid = document.createElement('div'); grid.className = 'invgrid small';
+        all.filter(t => t.island === gp.id).forEach(t => {
+          const got = tro.includes(t.id);
+          const card = document.createElement('div'); card.className = 'invcard trophycard' + (got ? '' : ' locked');
+          const nm = document.createElement('strong'); nm.textContent = got ? t.name : HOUSE.KINDS[t.kind] ? HOUSE.KINDS[t.kind].name : t.name;
+          const sm = document.createElement('small'); sm.textContent = got ? 'Won! Put it in your house.' : t.how;
+          card.append(picture(trophyIcon(t.id), 'tpic'), nm, sm);
+          card.title = t.how;
+          grid.appendChild(card);
+        });
+        body.appendChild(grid);
+      });
+    } else {
+      const owned = r.owned || [], unlocked = r.unlocked || [];
+      const p0 = document.createElement('p'); p0.className = 'muted'; p0.textContent = 'Things you won or bought. Free things are always yours too.'; body.appendChild(p0);
+      const chars = AVATAR.SPECIES.filter(sp => !sp.unlock || unlocked.includes('species:' + sp.id));
+      const h1 = document.createElement('h4'); h1.textContent = `Characters (${chars.length} of ${AVATAR.SPECIES.length})`; body.appendChild(h1);
+      const row1 = document.createElement('div'); row1.className = 'wrow'; chars.forEach(sp => { const c = document.createElement('span'); c.className = 'wchip'; c.textContent = sp.name; row1.appendChild(c); }); body.appendChild(row1);
+      const wear = owned.filter(k => !k.startsWith('decor:'));
+      const h2 = document.createElement('h4'); h2.textContent = `Clothes and looks (${wear.length})`; body.appendChild(h2);
+      const row2 = document.createElement('div'); row2.className = 'wrow';
+      if (!wear.length) { const c = document.createElement('span'); c.className = 'muted'; c.textContent = 'None yet: open chests or visit the Shop in the Wardrobe.'; row2.appendChild(c); }
+      wear.forEach(k => { const [slot, id] = k.split(':'); const it = AVATAR.find(slot, id); if (!it) return; const c = document.createElement('button'); c.type = 'button'; c.className = 'wchip'; c.textContent = it.name; const sm = document.createElement('small'); sm.textContent = SLOT_LABEL[slot]; c.appendChild(sm); c.addEventListener('click', () => { closeInventory(); openWardrobe(TAB_FOR[slot] || 'shop', k); }); row2.appendChild(c); });
+      body.appendChild(row2);
+      const h3 = document.createElement('h4'); h3.textContent = 'Things for your house'; body.appendChild(h3);
+      const grid = document.createElement('div'); grid.className = 'invgrid small';
+      HOUSE.DECOR.filter(d => !d.price || owned.includes('decor:' + d.id)).forEach(d => {
+        const card = document.createElement('div'); card.className = 'invcard';
+        const nm = document.createElement('strong'); nm.textContent = d.name;
+        const sm = document.createElement('small'); sm.textContent = d.price ? 'Bought' : 'Free';
+        card.append(picture(decorIcon(d.id), 'tpic'), nm, sm); grid.appendChild(card);
+      });
+      body.appendChild(grid);
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'next'; b.textContent = 'Decorate my house';
+      b.addEventListener('click', () => { closeInventory(); openHouse(); });
+      body.appendChild(b);
+    }
+  }
+  document.querySelectorAll('.invtabs button').forEach(b => b.addEventListener('click', () => { inv.tab = b.dataset.tab; drawInventory(); }));
+  $('invClose').addEventListener('click', closeInventory);
+  $('invBtn').addEventListener('click', () => openInventory());
+  $('inventory').addEventListener('keydown', e => { if (e.key === 'Escape') closeInventory(); });
+
+  // trophies won in a game, shown on the result card
+  function showTrophies(list) {
+    const box = $('rtrophies'); box.innerHTML = '';
+    box.classList.toggle('hidden', !list || !list.length);
+    (list || []).forEach((id, i) => {
+      const t = HOUSE.trophyInfo(id); if (!t) return;
+      const row = document.createElement('div'); row.className = 'rtrophy'; row.style.animationDelay = (1.1 + i * 0.2) + 's';
+      const tx = document.createElement('div'); const b = document.createElement('strong'); b.textContent = 'New trophy: ' + t.name; const sm = document.createElement('small'); sm.textContent = t.how;
+      tx.append(b, sm); row.append(picture(trophyIcon(id), 'tpic'), tx); box.appendChild(row);
+    });
+  }
+  // ---------------- my house: a room to decorate with trophies and things ----------------
+  // The 3D room is only built when the house is opened, and freed again when it is closed.
+  let houseScene = null, houseFloor = null, houseRing = null;
+  const home = { layout: [], items: [], sel: -1, drag: null, tab: 'trophies', dirty: false, busy: false };
+  const ROOM = 4.6;
+  function buildHouseScene() {
+    houseScene = new THREE.Scene();
+    houseScene.background = new THREE.Color(0xfff0d6);
+    houseScene.add(new THREE.HemisphereLight(0xfffaf0, 0x8a6a48, 0.62));
+    const sun = new THREE.DirectionalLight(0xfff0cf, 0.72);
+    sun.position.set(5, 11, 7); sun.castShadow = quality.shadows; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0006;
+    Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
+    houseScene.add(sun); houseScene.add(sun.target); houseScene.userData.sun = sun;
+    const fill = new THREE.DirectionalLight(0xffffff, 0.22); fill.position.set(-4, 5, 9); houseScene.add(fill);
+    const room = new THREE.Group();
+    // floor boards, walls, skirting, a window with the sea outside and a door
+    for (let i = 0; i < 10; i++) room.add(mesh(new THREE.BoxGeometry(1, 0.1, 10), mat(i % 2 ? 0xb47843 : 0xa66b39, { flatShading: false, roughness: 0.8 }), -4.5 + i, -0.05, 0));
+    const wallM = mat(0xf6d9a8, { flatShading: false, roughness: 0.9 }), wallS = mat(0xb5733b, { flatShading: false });
+    room.add(mesh(new THREE.BoxGeometry(10.4, 3.6, 0.2), wallM, 0, 1.8, -5.1));
+    room.add(mesh(new THREE.BoxGeometry(0.2, 3.6, 10.4), wallM, -5.1, 1.8, 0));
+    room.add(mesh(new THREE.BoxGeometry(0.2, 3.6, 10.4), wallM, 5.1, 1.8, 0));
+    room.add(mesh(new THREE.BoxGeometry(10.4, 0.25, 0.08), wallS, 0, 0.12, -4.98));
+    room.add(mesh(new THREE.BoxGeometry(0.08, 0.25, 10.4), wallS, -4.98, 0.12, 0));
+    room.add(mesh(new THREE.BoxGeometry(0.08, 0.25, 10.4), wallS, 4.98, 0.12, 0));
+    // window: sky, sea and an island, in a wooden frame
+    room.add(mesh(new THREE.BoxGeometry(3.2, 1.7, 0.05), mat(0x7fd8f0, { flatShading: false, emissive: 0x7fd8f0, emissiveIntensity: 0.4 }), -1.6, 2.1, -4.98));
+    room.add(mesh(new THREE.BoxGeometry(3.2, 0.6, 0.06), mat(0x19c3c0, { flatShading: false, emissive: 0x19c3c0, emissiveIntensity: 0.3 }), -1.6, 1.55, -4.97));
+    room.add(mesh(new THREE.SphereGeometry(0.4, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xffd98a, { flatShading: false, emissive: 0xffd98a, emissiveIntensity: 0.3 }), -1.0, 1.82, -4.95));
+    [[3.4, 0.12, -1.6, 2.98], [3.4, 0.12, -1.6, 1.22], [0.12, 1.88, -3.24, 2.1], [0.12, 1.88, 0.04, 2.1], [0.08, 1.7, -1.6, 2.1]].forEach(([w, h, x, y]) => room.add(mesh(new THREE.BoxGeometry(w, h, 0.12), wallS, x, y, -4.94)));
+    room.add(mesh(new THREE.BoxGeometry(0.1, 2.6, 1.5), mat(0x8a4f24, { flatShading: false }), 4.97, 1.3, 2.4));
+    room.add(mesh(new THREE.SphereGeometry(0.07, 8, 6), mat(0xffcf3a, { flatShading: false, metalness: 0.5 }), 4.9, 1.3, 1.85));
+    // a little name sign over the window
+    houseScene.add(bake(room));
+    const lamp = new THREE.PointLight(0xffd9a0, 0.3, 14); lamp.position.set(0, 3.2, 0); houseScene.add(lamp);
+    houseFloor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshBasicMaterial({ visible: false }));
+    houseFloor.rotation.x = -Math.PI / 2; houseScene.add(houseFloor);
+    houseRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.68, 40), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+    houseRing.rotation.x = -Math.PI / 2; houseRing.position.y = 0.03; houseRing.visible = false; houseScene.add(houseRing);
+    // you, standing in your room
+    const me = buildExplorer(); me.position.set(-3.3, 0, 3.0); me.rotation.y = Math.PI - 0.6; me.userData.me = true; houseScene.add(me);
+  }
+  function makeThing(e) {
+    const holder = new THREE.Group();
+    const inner = e.k.startsWith('trophy:') ? HOUSE.buildTrophy(THREE, e.k.slice(7)) : HOUSE.buildDecor(THREE, e.k.slice(6));
+    if (e.k.startsWith('trophy:')) inner.scale.setScalar(1.6);
+    holder.add(inner);
+    bake(inner);
+    holder.position.set(e.x, 0, e.z); holder.rotation.y = e.r;
+    const b = new THREE.Box3().setFromObject(inner), sz = b.getSize(new THREE.Vector3());
+    holder.userData = { k: e.k, r: Math.max(0.45, Math.max(sz.x, sz.z) / 2), flat: sz.y < 0.1 };
+    return holder;
+  }
+  function houseLayoutFromRecord() {
+    const r = rec();
+    const saved = r.house && r.house.length !== undefined ? r.house : HOUSE.defaultLayout();
+    return HOUSE.cleanLayout(saved, r.trophies || [], r.owned || []);
+  }
+  function openHouse(tab) {
+    if (run) return;
+    if (!has3D || !renderer) { hudPop('Your house needs 3D, which this computer can\u2019t show.', 'bad'); return; }
+    home.tab = tab || home.tab;
+    home.layout = houseLayoutFromRecord(); home.sel = -1; home.dirty = false;
+    if (!houseScene) buildHouseScene();
+    home.items.forEach(o => dropObj(o)); home.items = [];
+    home.layout.forEach(e => { const o = makeThing(e); houseScene.add(o); home.items.push(o); });
+    $('house').classList.remove('hidden');
+    $('journey').classList.add('hidden'); $('tags').classList.add('hidden');
+    $('hErr').textContent = '';
+    activeScene = houseScene;
+    if (quality.shadows) renderer.shadowMap.needsUpdate = true;
+    drawHouse();
+  }
+  function closeHouse(force) {
+    if (home.dirty && !force) { $('hErr').textContent = 'You have changes that are not saved. Press Save my room, or Close again to leave them.'; home.dirty = false; return; }
+    $('house').classList.add('hidden');
+    $('tags').classList.remove('hidden');
+    showMap();
+    if (houseScene) { disposeScene(houseScene); houseScene = null; home.items = []; }   // free the room until it is opened again
+  }
+  function select(i) {
+    home.sel = i;
+    const o = home.items[i];
+    houseRing.visible = !!o;
+    if (o) { houseRing.position.x = o.position.x; houseRing.position.z = o.position.z; houseRing.scale.setScalar(o.userData.r / 0.6); }
+    const k = o && o.userData.k;
+    $('hSel').classList.toggle('hidden', !o);
+    if (o) $('hSelName').textContent = k.startsWith('trophy:') ? (HOUSE.trophyInfo(k.slice(7)) || {}).name : (HOUSE.findDecor(k.slice(6)) || {}).name;
+  }
+  function addThing(k) {
+    // put it in the first free spot near the middle of the room
+    let best = null;
+    for (let ring = 0; ring < 9 && !best; ring++) for (let a = 0; a < 12 && !best; a++) {
+      const x = ring ? Math.cos(a / 12 * Math.PI * 2) * ring * 0.6 : 0, z = ring ? Math.sin(a / 12 * Math.PI * 2) * ring * 0.6 : 0.5;
+      if (Math.abs(x) > ROOM || Math.abs(z) > ROOM) continue;
+      if (!home.items.some(o => !o.userData.flat && Math.hypot(o.position.x - x, o.position.z - z) < o.userData.r + 0.5)) best = [x, z];
+    }
+    const [x, z] = best || [0, 0];
+    const e = { k, x: +x.toFixed(2), z: +z.toFixed(2), r: 0 };
+    home.layout.push(e);
+    const o = makeThing(e); houseScene.add(o); home.items.push(o);
+    emit(houseScene, 'sparkle', new THREE.Vector3(x, 0.8, z), 0.5);
+    sfx('pop'); home.dirty = true;
+    if (quality.shadows) renderer.shadowMap.needsUpdate = true;
+    select(home.items.length - 1); drawHouse();
+  }
+  function drawHouse() {
+    const r = rec(), placed = new Set(home.layout.map(e => e.k)), count = {};
+    home.layout.forEach(e => { count[e.k] = (count[e.k] || 0) + 1; });
+    document.querySelectorAll('.htabs button').forEach(b => { const on = b.dataset.tab === home.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    $('hCount').textContent = `${(r.trophies || []).length} trophies`;
+    const body = $('hBody'); body.innerHTML = '';
+    if (home.tab === 'trophies') {
+      const mine = HOUSE.trophyList().filter(t => (r.trophies || []).includes(t.id));
+      if (!mine.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No trophies yet. Win them on the islands: finish an island, win a gold time, keep all your lives, get all 25 right, or ace the bonus round.'; body.appendChild(p); return; }
+      const grid = document.createElement('div'); grid.className = 'invgrid small';
+      mine.forEach(t => {
+        const k = 'trophy:' + t.id, here = placed.has(k);
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'invcard pickcard' + (here ? ' placed' : '');
+        const nm = document.createElement('strong'); nm.textContent = t.name; const sm = document.createElement('small'); sm.textContent = here ? 'In your room' : 'Tap to add';
+        b.append(picture(trophyIcon(t.id), 'tpic'), nm, sm);
+        b.addEventListener('click', () => { if (here) select(home.items.findIndex(o => o.userData.k === k)); else addThing(k); });
+        grid.appendChild(b);
+      });
+      body.appendChild(grid);
+    } else {
+      const grid = document.createElement('div'); grid.className = 'invgrid small';
+      HOUSE.DECOR.forEach(d => {
+        const k = 'decor:' + d.id, mineD = !d.price || (r.owned || []).includes(k), full = (count[k] || 0) >= 6;
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'invcard pickcard' + (mineD ? '' : ' locked');
+        const nm = document.createElement('strong'); nm.textContent = d.name; const sm = document.createElement('small');
+        sm.textContent = !mineD ? `${d.price} coins in the Shop` : full ? 'That is 6 already' : count[k] ? `${count[k]} in your room · tap to add` : 'Tap to add';
+        b.append(picture(decorIcon(d.id), 'tpic'), nm, sm);
+        b.disabled = mineD && full;
+        b.addEventListener('click', () => { if (!mineD) { $('hErr').textContent = `Buy the ${d.name} in the Shop first, or find one in a chest.`; return; } $('hErr').textContent = ''; addThing(k); });
+        grid.appendChild(b);
+      });
+      body.appendChild(grid);
+    }
+  }
+  // tap to pick, drag to move (on the floor, inside the walls)
+  const _hp = has3D ? new THREE.Vector2() : null;
+  function housePointer(e) { const rc = renderer.domElement.getBoundingClientRect(); _hp.set(((e.clientX - rc.left) / (rc.width || 1)) * 2 - 1, -((e.clientY - rc.top) / (rc.height || 1)) * 2 + 1); raycaster.setFromCamera(_hp, camera); }
+  function houseDown(e) {
+    if (!houseScene || activeScene !== houseScene) return;
+    housePointer(e);
+    let hit = -1, best = 1e9;
+    home.items.forEach((o, i) => { const h = raycaster.intersectObject(o, true)[0]; if (h && h.distance < best) { best = h.distance; hit = i; } });
+    select(hit);
+    if (hit >= 0) { const f = raycaster.intersectObject(houseFloor)[0]; const o = home.items[hit]; home.drag = { i: hit, dx: f ? o.position.x - f.point.x : 0, dz: f ? o.position.z - f.point.z : 0, moved: false }; }
+  }
+  function houseMove(e) {
+    if (!home.drag || activeScene !== houseScene) return;
+    housePointer(e);
+    const f = raycaster.intersectObject(houseFloor)[0]; if (!f) return;
+    const o = home.items[home.drag.i], e2 = home.layout[home.drag.i];
+    o.position.x = e2.x = +Math.max(-ROOM, Math.min(ROOM, f.point.x + home.drag.dx)).toFixed(2);
+    o.position.z = e2.z = +Math.max(-ROOM, Math.min(ROOM, f.point.z + home.drag.dz)).toFixed(2);
+    houseRing.position.x = o.position.x; houseRing.position.z = o.position.z;
+    home.drag.moved = true; home.dirty = true;
+  }
+  function houseUp() { if (home.drag && home.drag.moved && quality.shadows) renderer.shadowMap.needsUpdate = true; home.drag = null; }
+  function houseFrame(dt, time) {   // called from the main loop
+    const W = stageSize.w, H = stageSize.h, box = document.querySelector('.hpanel');
+    const r = box ? box.getBoundingClientRect() : { width: 0, height: 0 };
+    const wide = W > 900;
+    camera.setViewOffset(W, H, wide ? Math.min(r.width + 28, W * 0.6) / 2 : 0, wide ? 0 : (H - Math.max(H * 0.3, H - r.height)) / 2, W, H);
+    camera.position.set(0, 8.6, 9.4); camera.lookAt(0, 0.3, -0.4);
+    if (houseRing.visible && !reduce) houseRing.material.opacity = 0.6 + Math.sin(time * 5) * 0.3;
+  }
+  $('hTurn').addEventListener('click', () => { const o = home.items[home.sel]; if (!o) return; const e = home.layout[home.sel]; e.r = +(((e.r + Math.PI / 4) % (Math.PI * 2))).toFixed(2); o.rotation.y = e.r; home.dirty = true; if (quality.shadows) renderer.shadowMap.needsUpdate = true; sfx('pop'); });
+  $('hRemove').addEventListener('click', () => { const i = home.sel; if (i < 0) return; dropObj(home.items[i]); home.items.splice(i, 1); home.layout.splice(i, 1); home.dirty = true; select(-1); drawHouse(); if (quality.shadows) renderer.shadowMap.needsUpdate = true; });
+  document.querySelectorAll('.htabs button').forEach(b => b.addEventListener('click', () => { home.tab = b.dataset.tab; drawHouse(); }));
+  $('hClose').addEventListener('click', () => closeHouse(false));
+  $('hSave').addEventListener('click', async () => {
+    if (home.busy) return;
+    const r = rec(), layout = HOUSE.cleanLayout(home.layout, r.trophies || [], r.owned || []);
+    home.busy = true; $('hSave').disabled = true; $('hErr').textContent = '';
+    try {
+      if (B.mode === 'supabase') await B.saveHouse(layout);
+      r.house = layout; home.dirty = false;
+      hudPop('Room saved!', 'good'); sfx('win');
+      emit(houseScene, 'confetti', new THREE.Vector3(0, 3, 0), 0.6);
+    } catch (e) { $('hErr').textContent = e.message; }
+    home.busy = false; $('hSave').disabled = false;
+  });
+  $('houseBtn').addEventListener('click', () => openHouse());
   // full screen button (hidden where the browser can't do it)
   (function () {
     const fs = $('fsBtn'), de = document.documentElement;
