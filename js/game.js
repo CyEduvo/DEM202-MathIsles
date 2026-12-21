@@ -930,6 +930,7 @@
         u.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (0.3 + Math.sin(time * 6 + u.phase) * 0.5); });
       }
     }
+    if (camera.view && camera.view.enabled && !(wardScene && activeScene === wardScene)) camera.clearViewOffset();   // only the wardrobe shifts the view
     if (activeScene === mapScene) {
       if (!reduce) mapAngle += dt * 0.04;
       camera.position.set(Math.cos(mapAngle) * 38, 24, Math.sin(mapAngle) * 38);
@@ -1340,7 +1341,7 @@
     if (!run || run.state !== 'ask') return;
     const q = run.qs[run.qi];
     q.hinted = true;
-    $('guideText').textContent = 'Hint: ' + (DEM.HINTS[q.type] || 'Look back at the method from class.');
+    $('guideText').textContent = 'Hint: ' + DEM.nudge(q);
     $('hintBtn').disabled = true;
     sfx('hint');
     if (has3D && bird) { const b = bird; emit(runScene, 'sparkle', b.position, 0.4); tween(0.8, t => { b.userData.spin = t * Math.PI * 2; }, () => { b.userData.spin = 0; }); }
@@ -1684,10 +1685,19 @@
     wardScene.add(wardModel);
     emit(wardScene, 'sparkle', new THREE.Vector3(0, 1.6, 0), 0.35);
   }
+  // The character always stands in the part of the screen the panel doesn't cover:
+  // left of the panel on wide screens, above it on narrow ones.
   function wardrobeFrame(dt, time) {   // called from the main loop
-    const wide = stageSize.w > 900;
-    camera.position.set(wide ? -1.1 : 0, 1.9, 4.6);
-    camera.lookAt(wide ? -1.1 : 0, wide ? 1.05 : 0.55, 0);
+    const W = stageSize.w, H = stageSize.h, box = document.querySelector('.wpanel');
+    const r = box ? box.getBoundingClientRect() : { width: 0, height: 0 };
+    const wide = W > 900;
+    const shiftX = wide ? Math.min(r.width + 28, W * 0.6) / 2 : 0;                 // half the panel's width, in pixels
+    const freeH = wide ? H : Math.max(H * 0.3, H - r.height);
+    const shiftY = wide ? 0 : (H - freeH) / 2;
+    camera.setViewOffset(W, H, shiftX, shiftY, W, H);
+    const fit = wide ? 1 : Math.max(1, H / freeH * 0.62);                         // step back so the whole character fits
+    camera.position.set(0, 1.5 + 0.4 * fit, 4.6 * fit);
+    camera.lookAt(0, 1.05, 0);
     if (wardModel && !wardDrag && !reduce) wardModel.rotation.y += dt * 0.35;
     if (wardModel && !reduce) wardModel.userData.body.position.y = Math.abs(Math.sin(time * 2.4)) * 0.05;
   }

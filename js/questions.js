@@ -1421,7 +1421,24 @@
     return { plan, next, seen };
   }
 
-  const API = { G, ISLANDS, KIND_NAMES, KIND_ISLAND, KIND_TIER, HINTS, make, buildRun, runMaker, helpers: { N, RM, F, FR, gcd, lineEq, setT, median, MINUS, COLS } };
+  // A short hint for this exact question: the first step of its method, with the result hidden
+  // ("Multiply first: 8 × 9 = ?"). It never shows the answer.
+  function nudge(q) {
+    const RESULT = /^\s*(RM)?[−-]?[\d.,/]+%?\s*$|^\s*[TF]\s*$/;    // a plain number, money, fraction or T/F
+    const hide = st => {
+      st = String(st).replace(/\.\s*$/, '');
+      const i = Math.max(st.lastIndexOf('='), st.lastIndexOf(':'));
+      return i >= 0 && RESULT.test(st.slice(i + 1)) ? st.slice(0, i + 1) + ' ?' : st;
+    };
+    const steps = q.steps || [];
+    let h = hide(steps[0] || '');
+    if (!/\d/.test(steps[0] || '') && steps[1] && /=/.test(steps[1])) h = (steps[0] + ' ' + hide(steps[1])).trim();   // a rule alone: add its first sum
+    const a = String(q.ans || '');
+    if (!h || (a.length >= 3 && h.includes(a)) || h === a) h = HINTS[q.type] || 'Look back at the method from class.';
+    return h.length > 140 ? h.slice(0, 137) + '…' : h;
+  }
+
+  const API = { G, ISLANDS, KIND_NAMES, KIND_ISLAND, KIND_TIER, HINTS, make, buildRun, runMaker, nudge, helpers: { N, RM, F, FR, gcd, lineEq, setT, median, MINUS, COLS } };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.DEM = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

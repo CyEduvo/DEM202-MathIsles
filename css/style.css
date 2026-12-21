@@ -382,7 +382,7 @@ button.buy{background:var(--mango);color:#5b3416;font-family:"Lilita One";font-s
 button.buy:disabled{opacity:.5;box-shadow:none;cursor:default}
 .wpanel .btns{margin-top:10px}
 .ic.coin{background:#ffd23f;color:#7a4b00;font-family:"Lilita One";font-size:13px}
-@media(max-width:900px){#wardrobe{padding:0;align-items:flex-end}.wpanel{width:100%;max-height:58vh;border-radius:24px 24px 0 0}}
+@media(max-width:900px){#wardrobe{padding:0;align-items:flex-end}.wpanel{width:100%;max-height:52vh;border-radius:24px 24px 0 0}}
 @media(prefers-reduced-motion:reduce){.unlock,#bonus .banner,.clock.hurry,.wchip.new{animation:none!important}}
 
 /* ---------- treasure chest ---------- */
