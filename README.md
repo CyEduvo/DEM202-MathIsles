@@ -1,0 +1,75 @@
+# Maths Isles
+
+A 3D island-hopping maths game for **DEM202 Essential Mathematics for Coding**. Students sign in, sail to an island for each day's topic, and jump across stepping stones by choosing the right answer. Questions go from easy to hard, a hornbill gives hints, and a cartoon crocodile appears after a wrong answer. Every answer shows the method.
+
+- **Student game:** `index.html`
+- **Lecturer dashboard:** `lecturer.html` (not linked from the game)
+- **Hosting:** GitHub Pages serves the files. Supabase keeps the sign-ins and the saved results.
+
+Until `config.js` has the Supabase values, the game runs in preview mode: everything plays, but nothing is saved.
+
+## What's inside
+
+| Day | Island | Topics |
+|---|---|---|
+| 1 | BODMAS Bay | BODMAS, fractions, decimals |
+| 2 | Percent Peaks | Percentages, rounding, estimation, ratio, proportion |
+| 3 | Equation Falls | Linear equations and word problems |
+| 4 | Gradient Ridge | Straight-line graphs, inequalities |
+| 5 | Pattern Pier | Arithmetic progressions |
+| 6 | Average Atoll | Mean, median, mode |
+| 7 | Logic Lighthouse | Venn diagrams, truth tables, probability |
+| All | Exam Volcano | 15 mixed questions |
+
+There are 75 kinds of question. Numbers are random every game. Each game has 10 questions (4 easy, 3 medium, 3 hard), or 15 on the volcano (5 of each). No question repeats within a game, and the same kind never comes twice in a row.
+
+## One-time setup (about 15 minutes)
+
+### 1. Create the Supabase project
+
+1. Sign up at [supabase.com](https://supabase.com) and create a new project. Any name and region is fine (Singapore is closest to Malaysia).
+2. Go to **Authentication → Sign In / Providers → Email** and turn **Confirm email** off. Students sign in with their student ID, so there is no real email to confirm.
+3. Go to **SQL Editor → New query**, paste everything in `supabase/setup.sql`, and press **Run**.
+
+### 2. Connect the game
+
+1. In Supabase, open **Project Settings**. Copy the **Project URL** and the **anon public** key. They are under **API**, or under **Data API** and **API Keys** in newer versions of the dashboard.
+2. Put them in `config.js`:
+   ```js
+   SUPABASE_URL: 'https://your-project.supabase.co',
+   SUPABASE_ANON_KEY: 'your anon public key',
+   ```
+   The anon key is meant to be public: the rules in `setup.sql` decide what each person can see. **Never put the `service_role` key in this file.**
+
+### 3. Make your lecturer account
+
+1. Open `lecturer.html` on the site and choose **Create the lecturer account**, using your own email.
+2. The page then shows one line of SQL with your email in it. Run that line in the Supabase SQL Editor and press **Check again**:
+   ```sql
+   insert into public.lecturers (user_id)
+   select id from auth.users where email = 'you@example.com';
+   ```
+3. In the dashboard, set the **class code** and give it to the students. After everyone has joined, change it so nobody else can join.
+
+### 4. Students
+
+Students open the game, choose **Create your account**, and type their name, student ID, a password (8 or more characters) and the class code. After that they sign in with their student ID and password. The sign-in lasts until the browser tab closes, which keeps shared lab computers safe.
+
+If a student forgets their password, delete their user in Supabase (**Authentication → Users**) and ask them to sign up again. This also deletes their saved results.
+
+## Who can see what
+
+- Students see only their own results. The database rules enforce this, not the game.
+- Only accounts listed in the `lecturers` table can see the whole class.
+- Anyone with the address can open the game itself, because GitHub Pages sites are public. Without the class code, they can't save anything.
+- Scores are worked out in the student's browser before saving, so a determined student could send a made-up score. Treat the dashboard as practice data, not as a formal assessment.
+
+## Files
+
+- `index.html`, `css/style.css`, `js/game.js`: the game and its 3D world (three.js r128)
+- `js/questions.js`: question generators, hints and difficulty levels
+- `js/music.js`: the original beach tune and sound effects (Web Audio)
+- `js/progress.js`: progress pages and dashboard charts
+- `js/backend.js`: Supabase sign-in and saving
+- `lecturer.html`, `js/lecturer.js`: lecturer dashboard
+- `supabase/setup.sql`: tables, rules and functions for Supabase
