@@ -574,3 +574,51 @@ button.invcard:hover{border-color:var(--lagoon);background:#f3fdfd}
   .tag small{font-size:11px}
   .tag strong{font-size:14px}
 }
+
+/* ---- layout tidy-up ---- */
+.wrow.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.wrow.cards .wchip{min-height:54px}
+/* during an island the question card sits where the extra buttons are: only "Back to the map" stays */
+html.inrun #wardBtn,html.inrun #invBtn,html.inrun #houseBtn,html.inrun #progressBtn{display:none}
+/* panels open below the round buttons at the top right */
+.overlay{padding-top:76px}
+.phead{flex-wrap:nowrap;align-items:flex-start}
+.phead>div:first-child{min-width:0;flex:1}
+@media(max-width:640px){
+  .tag{min-width:0;padding:3px 8px 4px;border-radius:8px}
+  .tag small{font-size:10px}
+  .tag strong{font-size:13px}
+  .tag .stars{font-size:11px}
+  .phead h2{font-size:26px}
+  html.inrun #qcard{top:112px}   /* below "Back to the map", which has a row of its own on phones */
+}
+/* phones held sideways: short screens get the compact top bar on one row, and smaller signs */
+@media(max-height:500px) and (min-width:641px){
+  #sys{top:8px;right:10px;gap:8px}
+  .rb{width:40px;height:40px;border-width:2px}
+  .rb svg{width:20px;height:20px}
+  #bar{padding:6px 196px 6px 8px;gap:6px}
+  #bar .pill.who{display:none}
+  html.icons3d #bar .ghost:not(#mapBtn){font-size:0;gap:0;width:42px;height:42px;min-height:0;padding:0;justify-content:center}
+  html.icons3d #bar .ghost:not(#mapBtn)::before{margin:0;width:30px;height:30px}
+  #bar .ghost{font-size:14px;padding:5px 9px;min-height:40px}
+  #bar .pill{font-size:0;gap:5px;padding:3px 9px 3px 5px;min-height:34px}
+  #bar .pill .ic{font-size:13px;width:20px;height:20px}
+  #bar .pill b{font-size:16px}
+  .tag{min-width:0;padding:3px 8px 4px;border-radius:8px}
+  .tag small{font-size:10px}
+  .tag strong{font-size:13px}
+  .tag .stars{font-size:11px}
+}
+@media(max-height:500px) and (min-width:641px){
+  #wardrobe,#house{padding:58px 8px 8px;align-items:stretch}
+  .wpanel,.hpanel{width:min(400px,56%);max-height:100%;border-radius:18px}
+  .wpanel{overflow-y:auto}
+}
+@media(max-height:500px){
+  #intro{padding:58px 12px 8px}
+  #intro .banner{padding:10px 22px 14px;border-radius:20px}
+  #intro .banner h2{font-size:32px;margin:0}
+  #intro .meter{margin:8px 0 2px}
+  #intro .next{margin-top:8px}
+}

@@ -90,7 +90,7 @@ window.IslandMusic = (() => {
     lfo.connect(lg); lg.connect(wg.gain); ws.connect(lp); lp.connect(wg); wg.connect(oc.destination);
     ws.start(0); lfo.start(0);
     rendering = oc.startRendering().then(buf => {
-      const len = Math.floor(LOOP * sr), loop = ctx.createBuffer(2, len, sr);
+      const len = Math.floor(LOOP * sr), loop = oc.createBuffer(2, len, sr);
       let peak = 0;
       for (let ch = 0; ch < 2; ch++) {
         const src = buf.getChannelData(ch), dst = loop.getChannelData(ch);
@@ -219,7 +219,15 @@ window.IslandMusic = (() => {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && wanted) resume(); });
   addEventListener('focus', () => { if (wanted) resume(); });
   addEventListener('pageshow', () => { if (wanted) resume(); });
-  function want(on) { wanted = !!on; if (wanted && ctx) start(); tell(); }
+  // Try to start at once: browsers that allow sound before a tap (for example after earlier visits)
+  // play straight away, and the rest start the moment the student first taps or presses a key.
+  function want(on) { wanted = !!on; if (wanted) start(); tell(); }
+  // Build the tune as soon as the page has loaded (no tap needed for that), so it can start
+  // instantly instead of a few seconds after the first tap.
+  if (OAC) {
+    const pre = () => { try { renderLoop().catch(() => { rendering = null; }); } catch (e) { rendering = null; } };
+    if (document.readyState === 'complete') setTimeout(pre, 200); else addEventListener('load', () => setTimeout(pre, 200));
+  }
   function onState(f) { watchers.push(f); f(state()); }
   return { start, stop, sfx, want, onState, get state() { return state(); }, get playing() { return playing; }, supported: !!AC };
 })();

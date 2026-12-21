@@ -1064,8 +1064,9 @@
     if (activeScene === mapScene) {
       if (!reduce) mapAngle += dt * 0.04;
       const far = Math.min(1.6, Math.max(1, 0.9 / camera.aspect));   // tall, narrow screens (phones) step back so every island fits
-      camera.position.set(Math.cos(mapAngle) * 38 * far, 24 * far, Math.sin(mapAngle) * 38 * far);
-      camera.lookAt(0, 1 + 6 * (far - 1), 0);   // and look a little higher, so the islands sit lower, clear of the buttons
+      const top = Math.min(1.7, Math.max(1, camera.aspect / 1.5));   // wide, short screens (phones held sideways) look down more, so the islands spread out
+      camera.position.set(Math.cos(mapAngle) * 40 * far / top, 25 * far * top, Math.sin(mapAngle) * 40 * far / top);
+      camera.lookAt(0, 3.5 + 11 * (far - 1), 0);   // and look a little higher, so the islands sit lower, clear of the buttons
       islandMeshes.forEach((g, i) => { const f = g.userData.flag; if (f && !reduce) f.rotation.y = Math.sin(time * 3 + i) * 0.25; });
       mapScene.children.forEach(c => { if (c.userData.cloud) { const a = Math.atan2(c.position.z, c.position.x) + c.userData.cloud * dt; const r = Math.hypot(c.position.x, c.position.z); c.position.x = Math.cos(a) * r; c.position.z = Math.sin(a) * r; } });
       placeTags();
@@ -1118,7 +1119,7 @@
   // ---------------- map tags ----------------
   function buildTags() {
     const box = $('tags');
-    box.innerHTML = ''; tagBox.length = 0;
+    box.innerHTML = ''; tagBox.length = 0; tagSafe.ok = false;
     if (!has3D || !sid || activeScene !== mapScene) return;
     const r = rec();
     ISL.forEach((isl, i) => {
@@ -1135,6 +1136,16 @@
   const v3 = has3D ? new THREE.Vector3() : null;
   // Signs are placed over their islands, then nudged apart so none covers another.
   const tagBox = [];
+  const tagSafe = { ok: false, top: 0, right: 0 };
+  function measureTagSafe() {
+    const bar = $('bar'), j = $('journey');
+    let top = 0;
+    if (bar && !bar.classList.contains('hidden')) [...bar.children].forEach(c => { if (c.offsetParent !== null && c.offsetHeight) top = Math.max(top, c.getBoundingClientRect().bottom); });
+    const sys = $('sys'); if (sys) top = Math.max(top, sys.getBoundingClientRect().bottom);
+    const jr = j && !j.classList.contains('hidden') && j.offsetWidth ? j.getBoundingClientRect() : null;
+    tagSafe.top = top; tagSafe.right = jr && jr.left > stageSize.w * 0.45 ? jr.left : 0; tagSafe.ok = true;
+  }
+  addEventListener('resize', () => { tagSafe.ok = false; tagBox.length = 0; });
   function placeTags() {
     const tags = $('tags').children;
     if (!tags.length) return;
@@ -1146,19 +1157,28 @@
       if (!tagBox[i] || !tagBox[i].w) tagBox[i] = { w: el.offsetWidth || 130, h: el.offsetHeight || 66 };
       list.push({ el, i, x: (v3.x + 1) / 2 * w, y: (1 - v3.y) / 2 * h, z: v3.z, behind: v3.z > 1, bw: tagBox[i].w + 8, bh: tagBox[i].h + 6 });
     });
-    // nearer signs keep their place; farther ones move up out of the way (a few passes is enough for 8 signs)
-    const shown = list.filter(t => !t.behind).sort((p, q) => p.z - q.z);
-    for (let pass = 0; pass < 4; pass++) {
-      let moved = false;
-      for (let j = 1; j < shown.length; j++) for (let k = 0; k < j; k++) {
-        const A = shown[k], Bt = shown[j];
-        const ox = (A.bw + Bt.bw) / 2 - Math.abs(A.x - Bt.x), oy = (A.bh + Bt.bh) / 2 - Math.abs(A.y - Bt.y);
-        if (ox > 0 && oy > 0) {   // they overlap: slide the farther sign the shorter way
-          if (ox < oy * 0.8) Bt.x += (Bt.x >= A.x ? 1 : -1) * ox; else Bt.y = A.y - (A.bh + Bt.bh) / 2;
-          moved = true;
+    // Keep every sign on screen, below the top buttons and left of the island list.
+    if (!tagSafe.ok) measureTagSafe();
+    const L = 4, R = (tagSafe.right || w) - 4, T = tagSafe.top + 4, Bm = h - 4;
+    const fit = t => {
+      t.x = Math.min(Math.max(t.x, L + t.bw / 2), Math.max(L + t.bw / 2, R - t.bw / 2));
+      t.y = Math.min(Math.max(t.y, T + t.bh), Bm);
+    };
+    // Nearest signs are placed first; each farther sign takes the closest free spot to its island.
+    const shown = list.filter(t => !t.behind).sort((p, q) => p.z - q.z), placed = [];
+    const hits = (t, x, y) => placed.some(A => (A.bw + t.bw) / 2 > Math.abs(A.x - x) && (A.bh + t.bh) / 2 > Math.abs(A.y - y));
+    for (const t of shown) {
+      fit(t);
+      if (hits(t, t.x, t.y)) {
+        const x0 = t.x, y0 = t.y; let best = null, bestD = Infinity;
+        for (let dy = -6; dy <= 5; dy++) for (let dx = -7; dx <= 7; dx++) {
+          const c = { x: x0 + dx * t.bw / 3, y: y0 + dy * t.bh / 2, bw: t.bw, bh: t.bh }; fit(c);
+          const d = Math.hypot(c.x - x0, (c.y - y0) * 1.3);
+          if (d < bestD && !hits(t, c.x, c.y)) { best = c; bestD = d; }
         }
+        if (best) { t.x = best.x; t.y = best.y; }
       }
-      if (!moved) break;
+      placed.push(t);
     }
     for (const t of list) {
       t.el.style.display = t.behind ? 'none' : '';
@@ -1172,6 +1192,7 @@
   function showMap() {
     $('journey').classList.remove('hidden');
     $('mapBtn').classList.add('hidden');
+    document.documentElement.classList.remove('inrun');
     ['qcard', 'answers', 'feedback', 'result', 'intro', 'bonus', 'review'].forEach(id => $(id).classList.add('hidden'));
     if (has3D) { activeScene = mapScene; buildTags(); }
     refreshAll();
@@ -1235,6 +1256,7 @@
       lives: LIVES, cp: 0, lost: [], restarts: 0, standX: [] };
     $('journey').classList.add('hidden'); $('tags').innerHTML = '';
     $('mapBtn').classList.remove('hidden');
+    document.documentElement.classList.add('inrun');
     $('result').classList.add('hidden');
     if (has3D) {
       if (runScene) { const wi = water.findIndex(w => w.mesh.parent === runScene); if (wi >= 0) water.splice(wi, 1); }
@@ -2059,15 +2081,19 @@
     wardScene.add(wardModel);
     emit(wardScene, 'sparkle', new THREE.Vector3(0, 1.6, 0), 0.35);
   }
+  // Panels sit at the side on wide screens and on short ones (phones held sideways), else at the bottom (matches the CSS).
+  const sidePanel = (W, H) => W > 900 || (H <= 500 && W >= 641);
   // The character always stands in the part of the screen the panel doesn't cover:
   // left of the panel on wide screens, above it on narrow ones.
   function wardrobeFrame(dt, time) {   // called from the main loop
-    const W = stageSize.w, H = stageSize.h, box = document.querySelector('.wpanel');
+    const W = stageSize.w, H = stageSize.h, box = document.querySelector('#wardrobe .wpanel');
     const r = box ? box.getBoundingClientRect() : { width: 0, height: 0 };
-    const wide = W > 900;
+    const wide = sidePanel(W, H);
     const shiftX = wide ? Math.min(r.width + 28, W * 0.6) / 2 : 0;                 // half the panel's width, in pixels
-    const freeH = wide ? H : Math.max(H * 0.3, H - r.height);
-    const shiftY = wide ? 0 : (H - freeH) / 2;
+    if (!tagSafe.ok) measureTagSafe();
+    const topIn = wide ? 0 : Math.min(tagSafe.top, H * 0.2);                        // keep the head clear of the buttons at the top
+    const freeH = wide ? H : Math.max(H * 0.3, H - r.height - topIn);
+    const shiftY = wide ? 0 : H / 2 - (topIn + freeH / 2);
     camera.setViewOffset(W, H, shiftX, shiftY, W, H);
     const fit = wide ? 1 : Math.max(1, H / freeH * 0.62);                         // step back so the whole character fits
     camera.position.set(0, 1.5 + 0.4 * fit, 4.6 * fit);
@@ -2127,7 +2153,7 @@
   function group(title, slot, list, state) {
     const box = document.createElement('div'); box.className = 'wgroup';
     const h = document.createElement('h4'); h.textContent = title; box.appendChild(h);
-    const row = document.createElement('div'); row.className = 'wrow';
+    const row = document.createElement('div'); row.className = 'wrow' + (slot === 'species' ? ' cards' : '');
     list.forEach(it => row.appendChild(chip(slot, it, state)));
     box.appendChild(row);
     return box;
@@ -2778,7 +2804,7 @@
   function houseFrame(dt, time) {   // called from the main loop
     const W = stageSize.w, H = stageSize.h, box = document.querySelector('.hpanel');
     const r = box ? box.getBoundingClientRect() : { width: 0, height: 0 };
-    const wide = W > 900;
+    const wide = sidePanel(W, H);
     camera.setViewOffset(W, H, wide ? Math.min(r.width + 28, W * 0.6) / 2 : 0, wide ? 0 : (H - Math.max(H * 0.3, H - r.height)) / 2, W, H);
     camera.position.set(0, 8.6, 9.4); camera.lookAt(0, 0.3, -0.4);
     if (houseRing.visible && !reduce) houseRing.material.opacity = 0.6 + Math.sin(time * 5) * 0.3;
