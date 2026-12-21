@@ -85,6 +85,10 @@ If a student forgets their password, delete their user in Supabase (**Authentica
 - What the database can't check is whether each answer was really right, because the questions are made in the browser. A determined student who reads the game's code could still claim right answers. Treat the dashboard as practice data, not as a formal assessment.
 - Names are shown as plain text everywhere, and the database strips `<` and `>` from them. When you copy the table to Excel, names that start with `=`, `+`, `-` or `@` get a `'` in front so they can't run as formulas.
 
+## Releasing an update
+
+Run `node tools/set-version.js` before you push. It gives the release a new version in `version.json` and on every script and style link. When a page opens, it checks `version.json` and, if a newer version is out, opens itself again once at a fresh address, so a browser never mixes old and new files.
+
 ## Files
 
 - `index.html`, `css/style.css`, `js/game.js`: the game and its 3D world (three.js r128)
