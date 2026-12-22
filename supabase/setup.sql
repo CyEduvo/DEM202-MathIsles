@@ -793,3 +793,20 @@ end;
 $$;
 revoke all on function public.set_role(uuid, text, boolean) from public, anon;
 grant execute on function public.set_role(uuid, text, boolean) to authenticated;
+
+-- ---------- student sign-in emails use the school domain ----------
+-- Accounts made earlier as ID@students.example.com become ID@eduvoacademy.edu.my (the same as
+-- STUDENT_EMAIL_DOMAIN in config.example.js). Safe to run again; an address already in use is left alone.
+do $$
+declare v_old text := '@students.example.com'; v_new text := '@eduvoacademy.edu.my';
+begin
+  update auth.users u set email = split_part(u.email, '@', 1) || v_new
+  where u.email like '%' || v_old
+    and not exists (select 1 from auth.users x where x.email = split_part(u.email, '@', 1) || v_new);
+  update auth.identities i
+  set identity_data = jsonb_set(i.identity_data, '{email}', to_jsonb(split_part(i.identity_data ->> 'email', '@', 1) || v_new))
+  where i.provider = 'email' and i.identity_data ->> 'email' like '%' || v_old
+    and exists (select 1 from auth.users u where u.id = i.user_id and u.email = split_part(i.identity_data ->> 'email', '@', 1) || v_new);
+  update public.profiles p set email = u.email from auth.users u where u.id = p.id and p.email is distinct from u.email;
+end;
+$$;

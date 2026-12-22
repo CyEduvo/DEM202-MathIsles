@@ -5,7 +5,7 @@
 window.MATHS_ISLES_CONFIG = {
   SUPABASE_URL: '__SUPABASE_URL__',
   SUPABASE_ANON_KEY: '__SUPABASE_ANON_KEY__',   // the publishable (anon) key
-  // Student accounts are made from the student ID, like DEM001@students.example.com.
-  // No email is ever sent to this address. Change it only if Supabase refuses sign-ups.
-  STUDENT_EMAIL_DOMAIN: 'students.example.com'
+  // Student accounts are made from the student ID at the school's domain, like e07260686@eduvoacademy.edu.my.
+  // Keep "Confirm email" off in Supabase, so no email is sent when a student signs up.
+  STUDENT_EMAIL_DOMAIN: 'eduvoacademy.edu.my'
 };

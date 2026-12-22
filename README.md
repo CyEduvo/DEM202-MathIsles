@@ -60,7 +60,7 @@ There are 140 kinds of question, from 15 to 27 on each day's island. Numbers are
 ### 1. Create the Supabase project
 
 1. Sign up at [supabase.com](https://supabase.com) and create a new project. Any name and region is fine (Singapore is closest to Malaysia).
-2. Go to **Authentication → Sign In / Providers → Email** and turn **Confirm email** off. Students sign in with their student ID, so there is no real email to confirm.
+2. Go to **Authentication → Sign In / Providers → Email** and turn **Confirm email** off. Students sign in with their student ID; behind the scenes their account is `ID@eduvoacademy.edu.my` (set by `STUDENT_EMAIL_DOMAIN` in `config.example.js`), and with this off no email is sent to them.
 3. Go to **SQL Editor → New query**, paste everything in `supabase/setup.sql`, and press **Run**.
 
 ### 2. Connect the game

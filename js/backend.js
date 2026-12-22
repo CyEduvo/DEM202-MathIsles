@@ -14,7 +14,9 @@ window.Backend = (() => {
     });
   }
   const normId = s => String(s || '').trim().toUpperCase().replace(/\s+/g, '');
-  const idEmail = id => normId(id).toLowerCase().replace(/[^a-z0-9._-]/g, '_') + '@' + (cfg.STUDENT_EMAIL_DOMAIN || 'students.example.com');
+  const idLocal = id => normId(id).toLowerCase().replace(/[^a-z0-9._-]/g, '_');
+  const idEmail = id => idLocal(id) + '@' + (cfg.STUDENT_EMAIL_DOMAIN || 'eduvoacademy.edu.my');
+  const OLD_DOMAIN = 'students.example.com';   // accounts made before the school domain was used
 
   // plain-words errors for students
   function nice(err) {
@@ -142,7 +144,12 @@ window.Backend = (() => {
   async function studentSignIn(id, password) {
     const raw = String(id || '').trim();
     const email = raw.includes('@') ? raw.toLowerCase() : idEmail(raw);
-    const { error } = await sb.auth.signInWithPassword({ email, password });
+    let { error } = await sb.auth.signInWithPassword({ email, password });
+    // an account made before the move to the school domain, if setup.sql has not moved it yet
+    if (error && !raw.includes('@') && /invalid login credentials/i.test(error.message) && !email.endsWith('@' + OLD_DOMAIN)) {
+      const again = await sb.auth.signInWithPassword({ email: idLocal(raw) + '@' + OLD_DOMAIN, password });
+      if (!again.error) error = null;
+    }
     if (error) throw new Error(nice(error));
     return myProfile();
   }
