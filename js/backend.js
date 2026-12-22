@@ -138,8 +138,11 @@ window.Backend = (() => {
     try { const res = await sb.from('houses').select('layout').eq('user_id', p.id).maybeSingle(); house = res.data; } catch (e) { /* not set up yet */ }
     return buildRecord(p, runs, ans, state, trophies, house);
   }
+  // Students type their student ID; lecturers can type their email to play the game too.
   async function studentSignIn(id, password) {
-    const { error } = await sb.auth.signInWithPassword({ email: idEmail(id), password });
+    const raw = String(id || '').trim();
+    const email = raw.includes('@') ? raw.toLowerCase() : idEmail(raw);
+    const { error } = await sb.auth.signInWithPassword({ email, password });
     if (error) throw new Error(nice(error));
     return myProfile();
   }
@@ -159,6 +162,10 @@ window.Backend = (() => {
     if (error) throw new Error(nice(error));
     if (!data.session) throw new Error('Your account was made but is not active yet. Ask your lecturer to turn off email confirmation in Supabase.');
     await joinClass(id, name, code);
+  }
+  async function joinAsLecturer() {
+    const { error } = await sb.rpc('join_as_lecturer');
+    if (error) throw new Error(notSetUp(error) ? 'The class database needs an update. Run the latest setup.sql in Supabase.' : nice(error));
   }
   async function joinClass(id, name, code) {
     const { error } = await sb.rpc('join_class', { p_code: String(code || '').trim(), p_student_id: normId(id), p_name: String(name || '').trim().slice(0, 60) });
@@ -214,9 +221,26 @@ window.Backend = (() => {
     if (error) throw new Error(nice(error));
     return !!data;
   }
+  async function isSuperadmin() {
+    const { data, error } = await sb.rpc('is_superadmin');
+    if (error) return false;   // roles not set up yet
+    return !!data;
+  }
+  async function listAccounts() {
+    const { data, error } = await sb.rpc('list_accounts');
+    if (error) throw new Error(notSetUp(error) ? 'Run the latest setup.sql in Supabase first.' : nice(error));
+    return data || [];
+  }
+  async function setRole(uid, role, on) {
+    const { error } = await sb.rpc('set_role', { p_user: uid, p_role: role, p_on: !!on });
+    if (error) throw new Error(notSetUp(error) ? 'Run the latest setup.sql in Supabase first.' : nice(error));
+  }
   async function currentEmail() { const s = await session(); return s ? s.user.email : ''; }
   async function allRecords() {
-    const profiles = await all(() => sb.from('profiles').select('*').order('student_id'));
+    // lecturers' and superadmins' own games are not class results
+    let staff = new Set();
+    try { (await all(() => sb.from('user_roles').select('user_id,role').order('user_id'))).forEach(r => { if (r.role !== 'student') staff.add(r.user_id); }); } catch (e) { /* roles not set up yet */ }
+    const profiles = (await all(() => sb.from('profiles').select('*').order('student_id'))).filter(p => !p.staff && !staff.has(p.id));
     const runs = await all(() => sb.from('runs').select('*').order('id'));
     const ans = await all(() => sb.from('answers').select('*').order('id'));
     let states = [], tro = [];
@@ -244,6 +268,6 @@ window.Backend = (() => {
     if (error) throw new Error(nice(error));
   }
 
-  return { mode, normId, nice, rules, hasStoredSession, session, myProfile, myRecord, studentSignIn, studentSignUp, joinClass, startRun, finishRun, openChest, buyItem, saveAvatar, saveHouse, signOut,
+  return { mode, normId, nice, rules, hasStoredSession, session, myProfile, myRecord, studentSignIn, studentSignUp, joinClass, joinAsLecturer, isSuperadmin, listAccounts, setRole, startRun, finishRun, openChest, buyItem, saveAvatar, saveHouse, signOut,
     lecturerSignIn, lecturerSignUp, isLecturer, emailConfirmOn, currentEmail, allRecords, getJoinCode, setJoinCode, deleteStudent, starsFor };
 })();

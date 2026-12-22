@@ -77,9 +77,18 @@ There are 140 kinds of question, from 15 to 27 on each day's island. Numbers are
 2. The page then shows one line of SQL with your email in it. Run that line in the Supabase SQL Editor and press **Check again**:
    ```sql
    insert into public.lecturers (user_id)
-   select id from auth.users where email = 'you@example.com';
+   select id from auth.users where lower(email) = lower('you@example.com')
+   on conflict do nothing;
    ```
-3. In the dashboard, set the **class code** and give it to the students. After everyone has joined, change it so nobody else can join.
+3. Make yourself **superadmin** too, so you can manage lecturers from the dashboard instead of SQL. Run this once in the SQL Editor, with your email:
+   ```sql
+   insert into public.user_roles (user_id, role)
+   select id, r from auth.users, unnest(array['superadmin', 'lecturer']) r
+   where lower(email) = lower('you@example.com')
+   on conflict do nothing;
+   ```
+4. In the dashboard, set the **class code** and give it to the students. After everyone has joined, change it so nobody else can join.
+5. To play the game yourself, sign in on the game page with your **email** (instead of a student ID) and the same password. Your games are saved, but the dashboard keeps them out of the class results.
 
 ### 4. Students
 
@@ -94,6 +103,16 @@ If a student forgets their password, delete their user in Supabase (**Authentica
 - **Nothing seems to happen, or "Too many tries" (error 429 in the browser console)**: Supabase limits how often people on one network can sign up and sign in, and a whole lab shares one network. Go to **Authentication → Rate Limits** and raise the limit for sign-ups and sign-ins (for example to 300 per 5 minutes). If **Confirm email** is on, every new account also tries to send an email, and the built-in email sender only allows a few an hour, so keep it off.
 - **"The class database needs an update"** in the game: run the whole of `supabase/setup.sql` again in the SQL Editor. It keeps all existing data.
 - **"permission denied for table …"** on the dashboard or in the game: run `supabase/setup.sql` again in the SQL Editor. It is safe to run more than once, and it gives signed-in users the table rights that some projects don't give by default.
+
+## Account roles
+
+Every account has one or more roles:
+
+- **Student**: plays the game and sees only their own results. Everyone who joins with the class code is a student.
+- **Lecturer**: opens the dashboard and sees the whole class. A lecturer can also play the game (sign in with your email); those games are kept out of the class results.
+- **Superadmin**: a lecturer who can also give and take away the lecturer and superadmin roles, in **Accounts and roles** on the dashboard. A superadmin can't remove their own superadmin role, so the class always has one.
+
+To add a lecturer: they choose **Create the lecturer account** on `lecturer.html`, then a superadmin presses **Make lecturer** next to their email.
 
 ## Who can see what
 

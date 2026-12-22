@@ -23,7 +23,11 @@
   }
   function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = label; }
   async function afterSignIn() {
-    const r = await B.myRecord();
+    let r = await B.myRecord();
+    if (!r && await B.isLecturer().catch(() => false)) {   // a lecturer playing: their game is kept out of class results
+      try { await B.joinAsLecturer(); r = await B.myRecord(); }
+      catch (er) { $('login').classList.remove('hidden'); showForm('signinForm'); $('loginErr').textContent = er.message; return; }
+    }
     if (!r) { $('login').classList.remove('hidden'); showForm('joinForm'); $('loginErr').textContent = 'One more step: join your class with the class code.'; return; }
     enterGame(r);
   }

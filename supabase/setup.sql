@@ -85,6 +85,10 @@ begin
   insert into public.profiles (id, student_id, name, email)
   values (auth.uid(), p_student_id, p_name, lower(auth.jwt() ->> 'email'))
   on conflict (id) do update set name = excluded.name, email = excluded.email;
+  -- every account that joins the class is a student (the roles table is made further down)
+  if to_regclass('public.user_roles') is not null then
+    execute 'insert into public.user_roles (user_id, role) values ($1, ''student'') on conflict do nothing' using auth.uid();
+  end if;
 end;
 $$;
 
@@ -695,3 +699,97 @@ end;
 $$;
 revoke all on function public.save_house(jsonb) from public, anon;
 grant execute on function public.save_house(jsonb) to authenticated;
+
+-- Lecturers can play the game too. Their game profile is marked staff, so the dashboard leaves it out of class results.
+alter table public.profiles add column if not exists staff boolean not null default false;
+create or replace function public.join_as_lecturer()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  if not public.is_lecturer() then raise exception 'Only lecturers can do this.'; end if;
+  insert into public.profiles (id, student_id, name, email, staff)
+  values (auth.uid(), 'STAFF-' || upper(substr(replace(auth.uid()::text, '-', ''), 1, 8)),
+          left(coalesce(nullif(split_part(v_email, '@', 1), ''), 'Lecturer'), 60), v_email, true)
+  on conflict (id) do update set staff = true;
+end;
+$$;
+revoke all on function public.join_as_lecturer() from public, anon;
+grant execute on function public.join_as_lecturer() to authenticated;
+
+
+-- ---------- account roles: student, lecturer, superadmin ----------
+-- An account can have more than one role. Superadmins manage lecturers and superadmins from the dashboard.
+create table if not exists public.user_roles (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  role text not null check (role in ('student', 'lecturer', 'superadmin')),
+  granted_at timestamptz not null default now(),
+  primary key (user_id, role)
+);
+-- existing accounts: lecturers stay lecturers, everyone else in the class is a student
+insert into public.user_roles (user_id, role) select user_id, 'lecturer' from public.lecturers on conflict do nothing;
+insert into public.user_roles (user_id, role) select id, 'student' from public.profiles where not staff on conflict do nothing;
+
+create or replace function public.is_lecturer()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.lecturers where user_id = auth.uid())
+      or exists (select 1 from public.user_roles where user_id = auth.uid() and role in ('lecturer', 'superadmin'));
+$$;
+create or replace function public.is_superadmin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.user_roles where user_id = auth.uid() and role = 'superadmin');
+$$;
+revoke all on function public.is_superadmin() from public, anon;
+grant execute on function public.is_superadmin() to authenticated;
+
+alter table public.user_roles enable row level security;
+drop policy if exists "own or lecturer can read roles" on public.user_roles;
+create policy "own or lecturer can read roles" on public.user_roles
+  for select to authenticated using (user_id = auth.uid() or public.is_lecturer());
+revoke all on public.user_roles from anon;
+revoke insert, update, delete on public.user_roles from authenticated;
+grant select on public.user_roles to authenticated;
+
+-- Superadmins: every account with its roles
+create or replace function public.list_accounts()
+returns table (user_id uuid, email text, name text, student_id text, roles text[], created_at timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_superadmin() then raise exception 'Only a superadmin can do this.'; end if;
+  return query
+    select u.id, u.email::text, p.name, p.student_id,
+           coalesce((select array_agg(r.role order by r.role) from public.user_roles r where r.user_id = u.id), '{}'),
+           u.created_at
+    from auth.users u left join public.profiles p on p.id = u.id
+    order by u.email;
+end;
+$$;
+revoke all on function public.list_accounts() from public, anon;
+grant execute on function public.list_accounts() to authenticated;
+
+-- Superadmins: give or take away a role
+create or replace function public.set_role(p_user uuid, p_role text, p_on boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_superadmin() then raise exception 'Only a superadmin can do this.'; end if;
+  if p_role not in ('student', 'lecturer', 'superadmin') then raise exception 'Unknown role.'; end if;
+  if not exists (select 1 from auth.users where id = p_user) then raise exception 'That account does not exist.'; end if;
+  if p_user = auth.uid() and p_role = 'superadmin' and not p_on then raise exception 'You cannot remove your own superadmin role.'; end if;
+  if p_on then
+    insert into public.user_roles (user_id, role) values (p_user, p_role) on conflict do nothing;
+    if p_role = 'lecturer' then insert into public.lecturers (user_id) values (p_user) on conflict do nothing; end if;
+  else
+    delete from public.user_roles where user_id = p_user and role = p_role;
+    if p_role = 'lecturer' then delete from public.lecturers where user_id = p_user; end if;
+  end if;
+  -- lecturers' and superadmins' games are kept out of class results
+  update public.profiles set staff = exists (select 1 from public.user_roles where user_id = p_user and role in ('lecturer', 'superadmin'))
+  where id = p_user;
+end;
+$$;
+revoke all on function public.set_role(uuid, text, boolean) from public, anon;
+grant execute on function public.set_role(uuid, text, boolean) to authenticated;

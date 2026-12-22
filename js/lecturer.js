@@ -16,7 +16,7 @@
     try { ok = await B.isLecturer(); } catch (e) { gate('lsignin', e.message); return; }
     if (!ok) {
       const email = await B.currentEmail();
-      $('sqlLine').textContent = `insert into public.lecturers (user_id)\nselect id from auth.users where email = '${String(email).replace(/'/g, "''")}';`;
+      $('sqlLine').textContent = `insert into public.lecturers (user_id)\nselect id from auth.users where lower(email) = lower('${String(email).replace(/'/g, "''")}')\non conflict do nothing;`;
       gate('notLecturer');
       return;
     }
@@ -67,6 +67,7 @@
     B.emailConfirmOn().then(on => {
       if (on) $('dashNote').textContent += ' · Students cannot sign up yet: turn off "Confirm email" in Supabase (Authentication → Sign In / Providers → Email).';
     });
+    B.isSuperadmin().then(on => { $('rolesPanel').classList.toggle('hidden', !on); if (on && roles.list) drawRoles(); });
     B.getJoinCode().then(c => { $('codeNow').textContent = c || '(none)'; }).catch(e => { $('codeNow').textContent = '?'; $('codeMsg').textContent = e.message; });
   }
   function draw(focusSearch) {
@@ -100,6 +101,46 @@
     armed = false;
     try { await B.deleteStudent(r.uid); dash.sel = ''; toast('Deleted.'); openDashboard(); }
     catch (e) { $('delMsg').textContent = e.message; }
+  });
+
+  // ---------------- accounts and roles (superadmins only; the database checks this too) ----------------
+  const roles = { list: null, search: '', me: '' };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const ROLE_NAMES = { student: 'Student', lecturer: 'Lecturer', superadmin: 'Superadmin' };
+  async function loadRoles() {
+    $('rolesMsg').textContent = 'Loading…';
+    try { roles.me = String(await B.currentEmail().catch(() => '')).toLowerCase(); roles.list = await B.listAccounts(); $('rolesLoad').textContent = 'Refresh'; drawRoles(); }
+    catch (e) { $('rolesMsg').textContent = e.message; }
+  }
+  function drawRoles() {
+    const q = roles.search.trim().toLowerCase();
+    const all = roles.list || [];
+    const hit = all.filter(a => !q || [a.email, a.name, a.student_id].some(v => String(v || '').toLowerCase().includes(q)));
+    const isStaff = a => a.roles.some(r => r !== 'student');
+    hit.sort((a, b) => isStaff(b) - isStaff(a));   // lecturers and superadmins first
+    const shown = hit.slice(0, 60);
+    const btn = (a, role) => {
+      const has = a.roles.includes(role);
+      if (has && role === 'superadmin' && String(a.email || '').toLowerCase() === roles.me) return '';   // you can't remove your own superadmin role
+      return `<button type="button" class="${has ? 'ghost' : 'next'} rbtn" data-u="${esc(a.user_id)}" data-r="${role}" data-on="${has ? 0 : 1}">${has ? 'Remove ' : 'Make '}${ROLE_NAMES[role].toLowerCase()}</button>`;
+    };
+    $('rolesList').innerHTML = `<table class="stack"><thead><tr><th>Account</th><th>Name</th><th>Roles</th><th></th></tr></thead><tbody>${shown.map(a => `
+      <tr><td data-l="Account">${esc(a.student_id && /@students\./.test(a.email || '') ? a.student_id : a.email)}</td>
+      <td data-l="Name">${esc(a.name || '')}</td>
+      <td data-l="Roles">${a.roles.length ? a.roles.map(r => `<span class="rolechip ${r}">${ROLE_NAMES[r] || esc(r)}</span>`).join(' ') : '<span class="muted">none</span>'}</td>
+      <td data-l="">${btn(a, 'lecturer')} ${btn(a, 'superadmin')}</td></tr>`).join('')}</tbody></table>`;
+    $('rolesMsg').textContent = `${all.length} account${all.length === 1 ? '' : 's'}` + (hit.length > shown.length ? ` · showing ${shown.length} of ${hit.length}: search to find others` : '');
+  }
+  $('rolesLoad').addEventListener('click', loadRoles);
+  $('rolesSearch').addEventListener('input', e => { roles.search = e.target.value; if (roles.list) drawRoles(); });
+  $('rolesList').addEventListener('click', async e => {
+    const b = e.target.closest('.rbtn'); if (!b) return;
+    const a = (roles.list || []).find(x => x.user_id === b.dataset.u); if (!a) return;
+    const on = b.dataset.on === '1', role = b.dataset.r;
+    if (!on && b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Click again to confirm'; setTimeout(() => { if (b.isConnected) drawRoles(); }, 4000); return; }
+    b.disabled = true;
+    try { await B.setRole(a.user_id, role, on); toast(`${a.email}: ${on ? 'now' : 'no longer'} ${ROLE_NAMES[role].toLowerCase()}.`); await loadRoles(); openDashboard(); }
+    catch (er) { $('rolesMsg').textContent = er.message; b.disabled = false; }
   });
 
   // ---------------- start ----------------

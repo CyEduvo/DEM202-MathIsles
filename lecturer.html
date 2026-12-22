@@ -6,7 +6,7 @@
 <script>
 /* Is this page an old copy? Compare with version.json (never cached) and, if a newer version is out,
    open the page again once at a fresh address, so old and new files are never mixed. */
-window.BUILD = '20261222-0124';
+window.BUILD = '20261222-0134';
 (function () {
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -26,7 +26,7 @@ window.BUILD = '20261222-0124';
 <meta name="claude:search" content="The lecturer dashboard for a maths island game: sign in, see the whole class's progress with radar charts by topic, the topics to reteach, a searchable student table, and each student's details.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261222-0124">
+<link rel="stylesheet" href="css/style.css?v=20261222-0134">
 <style>
 body{overflow:auto;background:var(--sand)}
 #gate{min-height:100vh;display:grid;place-items:center;padding:16px;background:linear-gradient(#3fb8e8,#ffd59a 60%,#19c3c0)}
@@ -38,6 +38,11 @@ body{overflow:auto;background:var(--sand)}
 .row2{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .row2 input{width:auto;flex:1;min-width:160px}
 pre.sql{white-space:pre-wrap;background:#fff;border-radius:12px;padding:10px;font-size:13.5px;border:2px dashed var(--sand2)}
+.rolechip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12.5px;font-weight:800;color:#fff;background:#6b8a94}
+.rolechip.lecturer{background:var(--lagoon,#19c3c0)}.rolechip.superadmin{background:var(--coral,#ff6b4a)}
+#rolesList td:last-child{white-space:nowrap}
+@media(max-width:600px){#rolesList td:last-child{white-space:normal}#rolesList td:last-child .rbtn{margin:2px 0}}.rbtn{font-size:13px;padding:5px 10px;min-height:0}
+#rolesSearch{flex:1;min-width:180px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest('table').rows[0].cells[i];c.dataset.l=h?h.textContent:''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -65,7 +70,7 @@ pre.sql{white-space:pre-wrap;background:#fff;border-radius:12px;padding:10px;fon
       <div class="switch"><button type="button" class="linkbtn" id="toLsignin">Back to sign in</button></div>
     </form>
     <div id="notLecturer" class="hidden">
-      <p>You're signed in, but this account isn't set up as a lecturer yet. In Supabase, open SQL Editor and run this once:</p>
+      <p>You're signed in, but this account isn't a lecturer yet. Ask a superadmin to make you a lecturer in the dashboard, or, in Supabase, open SQL Editor and run this once:</p>
       <pre class="sql" id="sqlLine"></pre>
       <p class="muted">Then press Check again.</p>
       <div class="row2"><button class="go" id="checkAgain" type="button" style="width:auto;padding:10px 20px">Check again</button><button class="linkbtn" id="nlOut" type="button">Sign out</button></div>
@@ -87,6 +92,13 @@ pre.sql{white-space:pre-wrap;background:#fff;border-radius:12px;padding:10px;fon
       <div class="row2"><span class="code" id="codeNow">…</span><input id="codeNew" maxlength="40" placeholder="New class code" aria-label="New class code"><button class="next" id="codeSave" type="button">Change code</button></div>
       <p class="muted" id="codeMsg"></p>
     </div>
+    <div class="panel hidden" id="rolesPanel" style="margin-bottom:14px">
+      <h3>Accounts and roles</h3>
+      <p class="muted">Only superadmins see this. To add a lecturer, ask them to choose "Create the lecturer account" on this page first, then make them a lecturer here. Lecturers' and superadmins' own games are kept out of the class results.</p>
+      <div class="row2"><input id="rolesSearch" type="search" maxlength="80" placeholder="Search by email, name or student ID" aria-label="Search accounts"><button class="ghost" id="rolesLoad" type="button">Show accounts</button></div>
+      <div id="rolesList"></div>
+      <p class="muted" id="rolesMsg" role="status"></p>
+    </div>
     <div id="dashBody"></div>
     <div class="panel hidden" id="dangerZone" style="margin-top:14px">
       <h3>Remove this student's results</h3>
@@ -98,11 +110,11 @@ pre.sql{white-space:pre-wrap;background:#fff;border-radius:12px;padding:10px;fon
 </section>
 <script>try{for(var i=0;i<sessionStorage.length;i++){if(/^sb-.*-auth-token$/.test(sessionStorage.key(i))){window.__signedIn=1;break;}}}catch(e){}if(window.__signedIn)document.getElementById('dashboard').classList.remove('hidden');else{document.getElementById('gate').classList.remove('hidden');document.getElementById('lsignin').classList.remove('hidden');}</script>
 
-<script src="config.js?v=20261222-0124"></script>
-<script src="js/questions.js?v=20261222-0124"></script>
+<script src="config.js?v=20261222-0134"></script>
+<script src="js/questions.js?v=20261222-0134"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="js/backend.js?v=20261222-0124"></script>
-<script src="js/progress.js?v=20261222-0124"></script>
-<script src="js/lecturer.js?v=20261222-0124"></script>
+<script src="js/backend.js?v=20261222-0134"></script>
+<script src="js/progress.js?v=20261222-0134"></script>
+<script src="js/lecturer.js?v=20261222-0134"></script>
 </body>
 </html>
