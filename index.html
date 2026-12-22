@@ -6,7 +6,7 @@
 <script>
 /* Is this page an old copy? Compare with version.json (never cached) and, if a newer version is out,
    open the page again once at a fresh address, so old and new files are never mixed. */
-window.BUILD = '20261222-0344';
+window.BUILD = '20261222-0425';
 (function () {
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -29,7 +29,7 @@ window.BUILD = '20261222-0344';
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preload" as="script" href="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261222-0344">
+<link rel="stylesheet" href="css/style.css?v=20261222-0425">
 </head>
 <body>
 <div id="stage"></div>
@@ -67,6 +67,20 @@ window.BUILD = '20261222-0344';
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10"/><path d="M14 8l4 4-4 4M18 12H9"/></svg>
   </button>
 </div>
+<section id="lessons" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="lessTitle">
+  <div class="card lpanel">
+    <div class="phead"><div><h2 id="lessTitle">Learning Hut</h2><p class="muted">Short lessons for every island. Read the cards, then try the island.</p></div><div class="acts"><button class="ghost" id="lessPlay" type="button">Play</button><button class="next" id="lessClose" type="button">Close</button></div></div>
+    <div class="lisl" id="lessIsl" role="tablist" aria-label="Islands"></div>
+    <article class="lcard" id="lessCard" aria-live="polite">
+      <small id="lessNum"></small>
+      <h3 id="lessT"></h3>
+      <p id="lessB"></p>
+      <div class="lex"><b>Example</b><div id="lessEx"></div></div>
+      <p class="ltip"><b>Tip</b> <span id="lessTip"></span></p>
+    </article>
+    <div class="lnav"><button class="ghost" id="lessPrev" type="button">Back</button><div class="ldots" id="lessDots"></div><button class="next" id="lessNext" type="button">Next</button></div>
+  </div>
+</section>
 <div id="logoutAsk" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="logoutTitle" aria-describedby="logoutMsg">
   <div class="card askcard">
     <div class="askic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10"/><path d="M14 8l4 4-4 4M18 12H9"/></svg></div>
@@ -196,7 +210,7 @@ window.BUILD = '20261222-0344';
     <p id="introCount"></p>
     <div class="medals" id="introMedals"></div>
     <p class="introErr" id="introErr" role="alert"></p>
-    <button class="next" id="introGo" type="button">Let's go!</button>
+    <div class="introBtns"><button class="ghost" id="introLearn" type="button">Lesson cards</button><button class="next" id="introGo" type="button">Let's go!</button></div>
   </div>
 </section>
 
@@ -329,15 +343,16 @@ window.BUILD = '20261222-0344';
   </div>
 </section>
 
-<script src="config.js?v=20261222-0344"></script>
-<script src="js/questions.js?v=20261222-0344"></script>
-<script src="js/house.js?v=20261222-0344"></script>
-<script src="js/avatar.js?v=20261222-0344"></script>
+<script src="config.js?v=20261222-0425"></script>
+<script src="js/questions.js?v=20261222-0425"></script>
+<script src="js/house.js?v=20261222-0425"></script>
+<script src="js/lessons.js?v=20261222-0425"></script>
+<script src="js/avatar.js?v=20261222-0425"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="js/backend.js?v=20261222-0344"></script>
-<script src="js/music.js?v=20261222-0344"></script>
-<script src="js/progress.js?v=20261222-0344"></script>
+<script src="js/backend.js?v=20261222-0425"></script>
+<script src="js/music.js?v=20261222-0425"></script>
+<script src="js/progress.js?v=20261222-0425"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/game.js?v=20261222-0344"></script>
+<script src="js/game.js?v=20261222-0425"></script>
 </body>
 </html>

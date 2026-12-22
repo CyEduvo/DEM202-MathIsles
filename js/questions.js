@@ -1859,7 +1859,7 @@
       q: `Find the range of ${v.join(', ')}.`,
       ans: N(mx - mn),
       wrongs: [W(N(mx), `${mx} is the largest value. Range = largest ${MINUS} smallest.`),
-               W(N(Math.abs(v[v.length - 1] - v[0])) === N(mx - mn) ? N(mx + mn) : N(Math.abs(v[v.length - 1] - v[0])), 'Use the LARGEST and SMALLEST values, not the last and first.')],
+               Math.abs(v[v.length - 1] - v[0]) === mx - mn ? W(N(mx + mn), `That adds them. Range = largest ${MINUS} smallest.`) : W(N(Math.abs(v[v.length - 1] - v[0])), 'Use the LARGEST and SMALLEST values, not the last and first.')],
       steps: [`Largest = ${mx}, smallest = ${mn}`, `Range = ${mx} ${MINUS} ${mn} = ${mx - mn}`],
       d: { v }
     };
@@ -1910,7 +1910,7 @@
       q: `${who} scored ${v.join(', ')} in ${v.length} quizzes. Find the mean score.`,
       ans: DN(s / v.length),
       wrongs: [Number.isInteger(clean(s / (v.length - 1) * 100)) ? W(DN(s / (v.length - 1)), `Divide by how many scores there are: ${v.length}.`) : W(N(s), `${s} is the total. Divide it by how many scores there are: ${v.length}.`),
-               W(N(median(v)) === DN(s / v.length) ? DN(s / v.length + 1) : N(median(v)), 'That is the median. The mean is total ÷ how many.')],
+               Math.abs(median(v) - s / v.length) < 1e-9 ? W(N(Math.max(...v)), 'That is the highest score. The mean is total ÷ how many.') : W(N(median(v)), 'That is the median. The mean is total ÷ how many.')],
       steps: [`Total = ${v.join(' + ')} = ${s}`, `Mean = ${s} ÷ ${v.length} = ${DN(s / v.length)}`],
       d: { v }
     };
@@ -1956,7 +1956,7 @@
     let f, n; do { f = vals.map(() => rnd(1, 6)); n = f.reduce((a, b) => a + b, 0); } while (n % 2 === 0);
     const pos = (n + 1) / 2; let c = 0, med = null;
     for (let i = 0; i < vals.length; i++) { c += f[i]; if (c >= pos) { med = vals[i]; break; } }
-    const modeV = vals[f.indexOf(Math.max(...f))];
+    const top = Math.max(...f), modeV = f.filter(x => x === top).length === 1 ? vals[f.indexOf(top)] : 0;   // 0: no single mode, so the option is left out
     return {
       q: `Shoe-shop sizes sold: ${vals.map((x, i) => `size ${x} (frequency ${f[i]})`).join(', ')}. Find the median size.`,
       ans: `Size ${med}`,
@@ -2243,7 +2243,7 @@
     ap_which_term: 'Use Tₙ = a + (n − 1)d and solve for n.',
     mode_two: 'Count each value. Two values can tie for most common.',
     mean_missing: 'Mean × how many numbers = total. Take away the ones you know.',
-    which_average: 'One very big value pulls the mean up. Which average ignores it?',
+    which_average: 'Look at the biggest amount. Does it pull the mean up? Which average stays near most of the values?',
     prob_bag: 'Wanted balls ÷ ALL the balls.',
     logic_column: 'Work out each row on its own: TT, TF, FT, FF.',
     prob_venn: 'Count the learners you want. Divide by everyone.',
@@ -2387,7 +2387,7 @@
 
   // A short hint for this exact question: the first step of its method, with the result hidden
   // ("Multiply first: 8 × 9 = ?"). It never shows the answer.
-  const OWN_HINT = new Set(['median_odd', 'ineq_double', 'line_gradient_rearrange', 'frac_add_diff']);
+  const OWN_HINT = new Set(['median_odd', 'ineq_double', 'line_gradient_rearrange', 'frac_add_diff', 'which_average']);
   function nudge(q) {
     const RESULT = /^\s*(RM)?[−-]?[\d.,/]+%?\s*$|^\s*[TF]\s*$/;    // a plain number, money, fraction or T/F
     const hide = st => {

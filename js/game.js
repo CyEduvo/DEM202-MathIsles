@@ -119,6 +119,66 @@
     });
   })();
 
+  // ---------------- the Learning Hut: teaching cards for each island ----------------
+  const less = { isl: 0, card: 0, from: null };
+  const READ_KEY = 'mi-lessons-read';
+  const readSet = () => { try { return new Set(JSON.parse(localStorage.getItem(READ_KEY) || '[]')); } catch (e) { return new Set(); } };
+  function markRead(id) { const s = readSet(); s.add(id); try { localStorage.setItem(READ_KEY, JSON.stringify([...s])); } catch (e) { /* ignore */ } }
+  function openLessons(i) {
+    if (!window.LESSONS) return;
+    less.isl = Number.isInteger(i) ? i : less.isl; less.card = 0;
+    less.from = document.activeElement;
+    drawLessons();
+    $('lessons').classList.remove('hidden'); sfx('pop');
+    document.querySelector('.lpanel').scrollTop = 0;
+    $('lessNext').focus();
+  }
+  function closeLessons() { $('lessons').classList.add('hidden'); if (less.from && less.from.focus && document.contains(less.from)) less.from.focus(); }
+  function drawLessons() {
+    const isl = ISL[less.isl], cards = LESSONS[isl.id] || [], c = cards[less.card], read = readSet();
+    $('lessIsl').innerHTML = ISL.map((x, k) => `<button type="button" role="tab" aria-selected="${k === less.isl}" class="${k === less.isl ? 'on' : ''}" data-k="${k}" style="--tc:${x.mixed ? '#e2412f' : hex(x.color)}"><span class="dot">${x.mixed ? 'Ex' : k + 1}</span><span>${x.name}</span>${read.has(x.id) ? '<i class="done" title="All cards read">✓</i>' : ''}</button>`).join('');
+    const card = $('lessCard');
+    card.style.setProperty('--tc', isl.mixed ? '#e2412f' : hex(isl.color));
+    $('lessNum').textContent = `${isl.name} · card ${less.card + 1} of ${cards.length}`;
+    $('lessT').textContent = c.t; $('lessB').textContent = c.b;
+    $('lessEx').innerHTML = ''; c.ex.forEach(line => { const d = document.createElement('div'); d.textContent = line; $('lessEx').appendChild(d); });
+    $('lessTip').textContent = c.tip;
+    $('lessDots').innerHTML = cards.map((_, k) => `<button type="button" class="${k === less.card ? 'on' : ''}" data-c="${k}" aria-label="Card ${k + 1}"></button>`).join('');
+    $('lessPrev').disabled = less.card === 0;
+    const last = less.card === cards.length - 1;
+    $('lessNext').textContent = last ? 'Done' : 'Next';
+    $('lessPlay').textContent = `Play ${isl.name}`;
+    if (last) markRead(isl.id);
+    const on = $('lessIsl').querySelector('.on'), row = $('lessIsl');   // on phones the island row scrolls: keep the chosen one in view
+    if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+    card.classList.remove('flip'); void card.offsetWidth; card.classList.add('flip');
+  }
+  function lessStep(d) {
+    const cards = LESSONS[ISL[less.isl].id] || [];
+    if (d > 0 && less.card === cards.length - 1) { if (less.isl < ISL.length - 1) { less.isl++; less.card = 0; } else { closeLessons(); return; } }   // Done: on to the next island's cards
+    else less.card = Math.max(0, Math.min(cards.length - 1, less.card + d));
+    sfx('hint'); drawLessons();
+  }
+  $('lessIsl').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; less.isl = +b.dataset.k; less.card = 0; sfx('hint'); drawLessons(); document.querySelector('.lpanel').scrollTop = 0; const on = $('lessIsl').querySelector('.on'); if (on) on.focus({ preventScroll: true }); });
+  $('lessDots').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (!b) return; less.card = +b.dataset.c; drawLessons(); $('lessNext').focus(); });
+  $('lessPrev').addEventListener('click', () => lessStep(-1));
+  $('lessNext').addEventListener('click', () => lessStep(1));
+  $('lessClose').addEventListener('click', closeLessons);
+  $('lessPlay').addEventListener('click', () => {
+    const i = less.isl; closeLessons();
+    if (run && run.i === i && run.state === 'intro') return;   // opened from this island's intro: back to it
+    if (run) endRun(true);
+    startRun(i);
+  });
+  $('lessons').addEventListener('click', e => { if (e.target === $('lessons')) closeLessons(); });
+  document.addEventListener('keydown', e => {
+    if ($('lessons').classList.contains('hidden')) return;
+    if (e.key === 'Escape') { e.stopPropagation(); closeLessons(); }
+    else if (e.key === 'ArrowRight' && !/INPUT|SELECT/.test(e.target.tagName)) { e.preventDefault(); lessStep(1); }
+    else if (e.key === 'ArrowLeft' && !/INPUT|SELECT/.test(e.target.tagName)) { e.preventDefault(); lessStep(-1); }
+  });
+  $('introLearn').addEventListener('click', () => openLessons(run ? run.i : 0));
+
   // ---------------- music (the on/off choice lasts for this visit only) ----------------
   let musicWanted = true;
   const M = window.IslandMusic;
@@ -196,7 +256,7 @@
     const walk = o => {
       if (o !== root && (o.userData.dyn || skip.has(o))) return;          // keep this one and everything under it
       if (o.isMesh && o.material && o.material.isMeshStandardMaterial && !o.material.transparent && !o.material.map && o.geometry) {
-        const m = o.material, key = `${m.flatShading ? 1 : 0}|${m.roughness.toFixed(2)}|${m.metalness.toFixed(2)}`;
+        const m = o.material, key = `${m.flatShading ? 1 : 0}|${m.roughness.toFixed(2)}|${m.metalness.toFixed(2)}|${m.side}`;
         (buckets[key] = buckets[key] || { m, list: [] }).list.push(o);
         drop.push(o);
       }
@@ -230,7 +290,7 @@
       bg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       bg.setAttribute('color', new THREE.BufferAttribute(col, 3));
       bg.computeBoundingSphere();
-      const merged = new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: m.flatShading, roughness: m.roughness, metalness: m.metalness }));
+      const merged = new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: m.flatShading, roughness: m.roughness, metalness: m.metalness, side: m.side }));
       merged.castShadow = list.some(o => o.castShadow); merged.receiveShadow = true;
       merged.userData.baked = true;
       root.add(merged);
@@ -417,6 +477,84 @@
     return g;
   }
 
+  // ---------- the Learning Hut: a hut on stilts over the water, where the lesson cards are ----------
+  let learnHut = null; const hutTag = has3D ? new THREE.Vector3() : null;
+  function buildLearningHut() {
+    const g = new THREE.Group();
+    const wood = mat(0x9a5f2e), plank = mat(0xc4844a), straw = mat(0xe8b54a), wall = mat(0xfff1d0);
+    for (const [x, z] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5], [0, 1.9]]) g.add(mesh(new THREE.CylinderGeometry(0.13, 0.15, 2.4, 6), wood, x, 0, z));   // stilts
+    g.add(mesh(new THREE.BoxGeometry(3.6, 0.22, 3.6), plank, 0, 1.15, 0));                       // deck
+    for (let k = -1; k <= 1; k++) g.add(mesh(new THREE.BoxGeometry(3.6, 0.04, 0.06), wood, 0, 1.27, k * 1.1));
+    for (const sx of [-1, 1]) { g.add(mesh(new THREE.BoxGeometry(0.08, 0.5, 3.6), wood, sx * 1.76, 1.5, 0)); g.add(mesh(new THREE.BoxGeometry(0.12, 0.08, 3.6), wood, sx * 1.76, 1.75, 0)); }   // railings
+    g.add(mesh(new THREE.BoxGeometry(2.3, 1.5, 2.0), wall, 0, 2.0, -0.4));                       // the hut
+    g.add(mesh(new THREE.BoxGeometry(0.62, 0.95, 0.05), mat(0x5b3416), 0, 1.74, 0.62));          // door
+    g.add(mesh(new THREE.BoxGeometry(0.5, 0.42, 0.05), mat(0x7fd8f0, { emissive: 0x7fd8f0, emissiveIntensity: 0.35 }), -0.75, 2.15, 0.62));   // window
+    const roof = mesh(new THREE.ConeGeometry(2.25, 1.5, 4), straw); roof.position.set(0, 3.45, -0.4); roof.rotation.y = Math.PI / 4; g.add(roof);
+    g.add(mesh(new THREE.ConeGeometry(0.28, 0.4, 4), mat(0xd99a2b), 0, 4.35, -0.4));
+    // a chalkboard with sums on it, a stack of books and a lantern on the deck
+    const board = mesh(new THREE.BoxGeometry(1.0, 0.7, 0.06), mat(0x2f5d50), 0.95, 1.95, 0.75); g.add(board);
+    g.add(mesh(new THREE.BoxGeometry(0.06, 0.9, 0.06), wood, 0.6, 1.7, 0.78)); g.add(mesh(new THREE.BoxGeometry(0.06, 0.9, 0.06), wood, 1.3, 1.7, 0.78));
+    for (const [y, c, w] of [[1.31, 0xff6b4a, 0.5], [1.41, 0x37c3e0, 0.44], [1.51, 0xffc23d, 0.48]]) g.add(mesh(new THREE.BoxGeometry(w, 0.1, 0.36), mat(c), -1.05, y, 1.05));
+    g.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 5), wood, 1.55, 1.7, 1.55));
+    g.add(mesh(new THREE.SphereGeometry(0.14, 8, 6), mat(0xffe08a, { emissive: 0xffc94a, emissiveIntensity: 0.9 }), 1.55, 2.2, 1.55));
+    bake(g);
+    // between Day 3 and Day 4, just outside the ring of islands
+    const a = (3.5 / 7) * Math.PI * 2 + 0.3, r = 22;
+    g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+    g.rotation.y = Math.atan2(-g.position.x, -g.position.z) + Math.PI;   // the door faces the middle of the map
+    g.traverse(o => { o.userData.hut = true; });
+    hutTag.set(g.position.x, 5.6, g.position.z);
+    return g;
+  }
+
+  // ---------- a friendly pirate ship that sails slowly round the outside of the islands ----------
+  let pirate = null; const SHIP_R = 27;
+  function buildPirateShip() {
+    const g = new THREE.Group(), hullG = new THREE.Group();
+    const wood = mat(0x8a4b22), dark = mat(0x5b2f14), gold = mat(0xffc23d, { metalness: 0.3, roughness: 0.4 }), cream = mat(0xfff3da), black = mat(0x262626);
+    const sailM = mat(0xfff3da, { side: THREE.DoubleSide, flatShading: false, roughness: 0.9 });
+    hullG.add(mesh(new THREE.BoxGeometry(1.7, 0.9, 3.6), wood, 0, 0.25, -0.2));
+    const bow = mesh(new THREE.CylinderGeometry(0.01, 0.85, 1.5, 4, 1), wood, 0, 0.25, 2.3); bow.rotation.x = Math.PI / 2; bow.rotation.y = Math.PI / 4; bow.scale.set(1, 1, 0.75); hullG.add(bow);
+    hullG.add(mesh(new THREE.BoxGeometry(1.76, 0.12, 3.65), gold, 0, 0.5, -0.2));                     // gold stripe
+    hullG.add(mesh(new THREE.BoxGeometry(1.5, 0.08, 3.4), mat(0xc4844a), 0, 0.72, -0.2));             // deck
+    hullG.add(mesh(new THREE.BoxGeometry(1.7, 0.7, 1.0), dark, 0, 1.0, -1.55));                       // the captain's cabin at the back
+    hullG.add(mesh(new THREE.BoxGeometry(1.8, 0.1, 1.1), gold, 0, 1.38, -1.55));
+    for (const sx of [-1, 1]) for (const z of [-0.6, 0.4, 1.3]) { const c = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 8), black, sx * 0.87, 0.22, z); c.rotation.z = Math.PI / 2; hullG.add(c); }   // round port holes
+    for (const [z, h] of [[0.7, 3.4], [-0.7, 2.8]]) {
+      hullG.add(mesh(new THREE.CylinderGeometry(0.07, 0.09, h, 6), dark, 0, 0.72 + h / 2, z));          // masts
+      const sail = mesh(new THREE.CylinderGeometry(1.6, 1.6, h * 0.5, 10, 1, true, -0.55, 1.1), sailM, 0, 0.72 + h * 0.55, z - 1.45);   // a curved sail, full of wind
+      sail.userData.dyn = true; sail.receiveShadow = false; hullG.add(sail);                            // kept out of the bake: thin double-sided cloth shows shadow stripes
+      hullG.add(mesh(new THREE.BoxGeometry(1.9, 0.06, 0.06), dark, 0, 0.72 + h * 0.8, z + 0.12));      // yard arm
+    }
+    const sprit = mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.3, 5), dark, 0, 0.9, 3.2); sprit.rotation.x = 1.1; hullG.add(sprit);   // bowsprit
+    bake(hullG); g.add(hullG);
+    const flag = mesh(new THREE.BoxGeometry(0.62, 0.4, 0.03), black, 0.32, 4.0, 0.7); flag.userData.dyn = true;
+    flag.add(mesh(new THREE.SphereGeometry(0.09, 8, 6), cream, 0, 0.03, 0.02));                        // a little skull
+    flag.add(mesh(new THREE.BoxGeometry(0.28, 0.04, 0.01), cream, 0, -0.1, 0.02));
+    g.add(flag); g.userData.flag = flag; g.userData.hull = hullG; g.userData.a = 2.6; g.userData.wake = 0;
+    g.scale.setScalar(1.3);
+    placeShip(g, 0);
+    return g;
+  }
+  function placeShip(g, t) {
+    const a = g.userData.a;
+    g.position.set(Math.cos(a) * SHIP_R, 0, Math.sin(a) * SHIP_R);
+    g.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));      // nose along the direction of travel (round the islands)
+    g.userData.hull.position.y = Math.sin(t * 1.4) * 0.08 - 0.05;
+    g.userData.hull.rotation.z = Math.sin(t * 1.1) * 0.05; g.userData.hull.rotation.x = Math.sin(t * 0.9) * 0.025;
+    g.userData.flag.rotation.y = Math.sin(t * 4) * 0.3;
+  }
+  function sailShip(dt, t) {
+    if (!pirate || reduce) return;
+    pirate.userData.a += dt * (Math.PI * 2 / 150);            // one lap every two and a half minutes
+    placeShip(pirate, t);
+    if ((pirate.userData.wake -= dt) <= 0) {                   // a ripple at the stern now and then
+      pirate.userData.wake = 1.4;
+      const a = pirate.userData.a - 0.08;
+      ripple(mapScene, new THREE.Vector3(Math.cos(a) * SHIP_R, 0, Math.sin(a) * SHIP_R), 0.8);
+    }
+  }
+
   function cloud(x, y, z, s = 1) {
     const c = new THREE.Group();
     for (let k = 0; k < 4; k++) c.add(mesh(new THREE.IcosahedronGeometry((1.2 + Math.random() * 0.8) * s, 1), mat(0xffffff, { roughness: 1 }), k * 1.5 * s, Math.random() * 0.6 * s, (Math.random() - 0.5) * s));
@@ -431,11 +569,16 @@
     setupScene(mapScene, 50, 120);
     makeSea(mapScene, 240);
     ISL.forEach((isl, i) => { const g = buildIsland(isl, i); islandMeshes.push(g); mapScene.add(g); foam(isl.mixed ? 6.6 : 5, g.position.x, g.position.z, mapScene); });
+    learnHut = buildLearningHut(); mapScene.add(learnHut);
+    pirate = buildPirateShip(); mapScene.add(pirate);
+    for (const [dx, dz] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) { const v = new THREE.Vector3(dx, 0, dz).applyAxisAngle(new THREE.Vector3(0, 1, 0), learnHut.rotation.y).add(learnHut.position); foam(0.55, v.x, v.z, mapScene); }
     const rocks = new THREE.Group();
     for (let i = 0; i < 12; i++) { // rocks with surf around them
       const a = Math.random() * Math.PI * 2, r = 25 + Math.random() * 14;
       const rock = mesh(new THREE.DodecahedronGeometry(0.8 + Math.random() * 0.8, 0), mat(0x8a7466));
       rock.position.set(Math.cos(a) * r, 0.2, Math.sin(a) * r);
+      if (learnHut && rock.position.distanceTo(learnHut.position) < 6) continue;   // keep the water round the hut clear
+      if (Math.abs(r - SHIP_R) < 3) continue;                                        // and the pirate ship's route
       rocks.add(rock); foam(1.3, rock.position.x, rock.position.z, mapScene);
     }
     mapScene.add(bake(rocks));
@@ -883,7 +1026,7 @@
     w.traverse(o => { if (o.isMesh) o.castShadow = true; });
     return { dolphin: d, tail: w };
   }
-  const openSea = (x, z, gap = 8) => islandMeshes.every(g => Math.hypot(g.position.x - x, g.position.z - z) > gap);
+  const openSea = (x, z, gap = 8) => islandMeshes.every(g => Math.hypot(g.position.x - x, g.position.z - z) > gap) && (!learnHut || Math.hypot(learnHut.position.x - x, learnHut.position.z - z) > 5.5);
   function seaSpot(minR, maxR, heading, travel) {   // a point of open sea; with heading and travel, the whole path stays clear of the islands
     for (let t = 0; t < 30; t++) {
       const a = Math.random() * Math.PI * 2, r = minR + Math.random() * (maxR - minR), x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -914,16 +1057,78 @@
       w.position.y = -2.6 + up * 2.4; w.rotation.x = (k < 0.7 ? Math.sin(k * 9) * 0.12 : -(k - 0.7) * 2.2);
     }, () => { emit(mapScene, 'splash', new THREE.Vector3(x, 0.3, z), 0.9); ripple(mapScene, new THREE.Vector3(x, 0, z), 1.4); mapScene.remove(w); });
   }
+  function makeKraken() {
+    const skin = mat(0xb06ad9, { flatShading: false, roughness: 0.5 }), under = mat(0xf2b8e6, { flatShading: false, roughness: 0.5 });
+    const white = mat(0xffffff, { flatShading: false, roughness: 0.3 }), ink = mat(0x1d1530, { flatShading: false });
+    const k = new THREE.Group(), arms = [];
+    const head = new THREE.Group();
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), skin); dome.scale.set(1, 1.2, 1); head.add(dome);
+    for (const sx of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), white); eye.position.set(sx * 0.38, 0.2, 0.82); head.add(eye);
+      const pup = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), ink); pup.position.set(sx * 0.38, 0.18, 1.06); head.add(pup);
+      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), white); shine.position.set(sx * 0.38 + 0.05, 0.25, 1.2); head.add(shine);
+      const blush = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), under); blush.scale.set(1, 0.6, 0.4); blush.position.set(sx * 0.62, -0.12, 0.76); head.add(blush);
+      for (const s of [0, 1]) { const spot = new THREE.Mesh(new THREE.SphereGeometry(0.12 + s * 0.05, 8, 6), under); spot.scale.z = 0.3; spot.position.set(sx * (0.35 + s * 0.25), 0.75 - s * 0.3, -0.75 + s * 0.15); spot.lookAt(spot.position.clone().multiplyScalar(3)); head.add(spot); }
+    }
+    k.add(head);
+    for (let i = 0; i < 5; i++) {                              // five arms in a ring round the head
+      const root = new THREE.Group(), segs = []; let parent = root;
+      for (let j = 0; j < 6; j++) {
+        const len = 0.55, r0 = 0.3 * (1 - j / 6) + 0.05, r1 = 0.3 * (1 - (j + 1) / 6) + 0.05;
+        const seg = new THREE.Group(); seg.position.y = j ? len : 0;
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 8), skin); c.position.y = len / 2; seg.add(c);
+        if (j < 5) { const sk = new THREE.Mesh(new THREE.SphereGeometry(r1 * 0.45, 6, 4), under); sk.scale.z = 0.4; sk.position.set(0, len / 2, r1 * 0.95); seg.add(sk); }   // suckers on the inside
+        parent.add(seg); parent = seg; segs.push(seg);
+      }
+      const a = i / 5 * Math.PI * 2 + 0.3;
+      root.position.set(Math.sin(a) * 2.1, 0, Math.cos(a) * 2.1);
+      root.rotation.y = a + Math.PI;                         // suckers face the head
+      k.add(root); arms.push({ root, segs, phase: i * 1.3 });
+    }
+    k.traverse(o => { o.castShadow = false; });
+    k.userData = { head, arms };
+    return k;
+  }
+  let krakenObj = null;
+  function popKraken(x, z) {
+    if (krakenObj && krakenObj.parent) return;                 // one at a time
+    if (!krakenObj) krakenObj = makeKraken();
+    const k = krakenObj, { head, arms } = k.userData;
+    k.position.set(x, 0, z);
+    k.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z);   // it looks towards you
+    mapScene.add(k);
+    ripple(mapScene, new THREE.Vector3(x, 0, z), 2);
+    emit(mapScene, 'splash', new THREE.Vector3(x, 0.3, z), 1.2);
+    tween(7, t => {
+      const up = t < 0.18 ? t / 0.18 : t < 0.8 ? 1 : 1 - (t - 0.8) / 0.2, e = up * up * (3 - 2 * up);
+      head.position.y = -2.6 + e * 2.2;
+      head.rotation.z = Math.sin(t * 14) * 0.08 * e;
+      arms.forEach((a, i) => {
+        a.root.position.y = -3.6 + e * 3.1;
+        const wave = t * 22 + a.phase;
+        a.segs.forEach((s, j) => { s.rotation.x = -0.12 - j * 0.04 + Math.sin(wave - j * 0.7) * (0.18 + j * 0.05) * e; });   // a slow curl, tips moving most
+        if (i === 0) a.segs.forEach((s, j) => { s.rotation.x += Math.sin(t * 40 - j) * 0.25 * e * (t > 0.3 && t < 0.65 ? 1 : 0); });   // one arm waves hello
+      });
+    }, () => { emit(mapScene, 'splash', new THREE.Vector3(x, 0.3, z), 1); ripple(mapScene, new THREE.Vector3(x, 0, z), 1.6); mapScene.remove(k); });
+  }
   function seaLife(dt) {
     if (reduce || !mapScene) return;
     seaClock -= dt; if (seaClock > 0) return;
     seaClock = 5 + Math.random() * 7;
     if (!seaKit) seaKit = makeSeaKit();
     const roll = Math.random(), heading = Math.random() * Math.PI * 2;
-    const spot = seaSpot(9, 22, heading, roll < 0.6 ? 10.5 : 3); if (!spot) return;   // dolphins travel up to 9 units (and a second one 1.6 to the side)
+    if (roll > 0.86) {                                         // now and then, the friendly kraken: it needs a wide patch of sea
+      for (let t = 0; t < 30; t++) {
+        // on the left or right of the screen (where the sea is open), just outside the islands and inside the ship's route
+        const a = mapAngle + (Math.random() < 0.5 ? 1 : -1) * (Math.PI / 2 + (Math.random() - 0.5) * 0.9), r = 20 + Math.random() * 2.5, x = Math.cos(a) * r, z = Math.sin(a) * r;
+        if (openSea(x, z, 8) && (!learnHut || Math.hypot(learnHut.position.x - x, learnHut.position.z - z) > 8)) { popKraken(x, z); return; }
+      }
+      return;
+    }
+    const spot = seaSpot(9, 22, heading, roll < 0.55 ? 10.5 : 3); if (!spot) return;   // dolphins travel up to 9 units (and a second one 1.6 to the side)
     const [x, z] = spot;
-    if (roll < 0.6) { leapDolphin(x, z, heading, 0); if (Math.random() < 0.55) leapDolphin(x + Math.cos(heading) * 1.6, z - Math.sin(heading) * 1.6, heading, 280); }
-    else if (roll < 0.8) waveTail(x, z);
+    if (roll < 0.55) { leapDolphin(x, z, heading, 0); if (Math.random() < 0.55) leapDolphin(x + Math.cos(heading) * 1.6, z - Math.sin(heading) * 1.6, heading, 280); }
+    else if (roll < 0.72) waveTail(x, z);
     else for (let i = 0; i < 3; i++) setTimeout(() => { if (mapScene && activeScene === mapScene) jumpFish(mapScene, x + Math.cos(heading) * i * 0.7, z - Math.sin(heading) * i * 0.7, heading); }, i * 220);   // a little school, side by side
   }
 
@@ -1110,8 +1315,9 @@
     setPointer(e);
     raycaster.setFromCamera(pointer, camera);
     if (activeScene === mapScene && sid) {
-      const hit = raycaster.intersectObjects(islandMeshes, true)[0];
-      if (hit) startRun(hit.object.userData.index);
+      const hit = raycaster.intersectObjects(learnHut ? [...islandMeshes, learnHut] : islandMeshes, true)[0];
+      if (hit && hit.object.userData.hut) openLessons();
+      else if (hit) startRun(hit.object.userData.index);
     } else if (activeScene === runScene && run && run.state === 'ask') {
       const hit = raycaster.intersectObjects(stonesNow, true)[0];
       if (hit) answer(hit.object.userData.k);
@@ -1128,7 +1334,7 @@
     watchSpeed(rawDt);
     if (hoverDirty) {
       hoverDirty = false;
-      if (activeScene === mapScene) { raycaster.setFromCamera(pointer, camera); renderer.domElement.style.cursor = raycaster.intersectObjects(islandMeshes, true)[0] ? 'pointer' : ''; }
+      if (activeScene === mapScene) { raycaster.setFromCamera(pointer, camera); renderer.domElement.style.cursor = raycaster.intersectObjects(learnHut ? [...islandMeshes, learnHut] : islandMeshes, true)[0] ? 'pointer' : ''; }
       else renderer.domElement.style.cursor = '';
     }
     for (let i = anims.length - 1; i >= 0; i--) {
@@ -1173,6 +1379,7 @@
       mapScene.children.forEach(c => { if (c.userData.cloud) { const a = Math.atan2(c.position.z, c.position.x) + c.userData.cloud * dt; const r = Math.hypot(c.position.x, c.position.z); c.position.x = Math.cos(a) * r; c.position.z = Math.sin(a) * r; } });
       placeTags();
       seaLife(dt);
+      sailShip(dt, time);
     } else if (houseScene && activeScene === houseScene) {
       houseFrame(dt, time);
     } else if (chestScene && activeScene === chestScene) {
@@ -1234,6 +1441,13 @@
       b.addEventListener('click', () => startRun(i));
       box.appendChild(b);
     });
+    if (learnHut) {   // the Learning Hut's sign comes last
+      const b = document.createElement('button');
+      b.className = 'tag hutTag';
+      b.innerHTML = '<small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5c3-1.4 6-1.4 9 .6 3-2 6-2 9-.6v13c-3-1.4-6-1.4-9 .6-3-2-6-2-9-.6z"/><path d="M12 6.1v13"/></svg>Lessons</small><strong>Learning Hut</strong><span class="sub">Teaching cards</span>';
+      b.addEventListener('click', () => openLessons());
+      box.appendChild(b);
+    }
     placeTags();
   }
   const v3 = has3D ? new THREE.Vector3() : null;
@@ -1260,6 +1474,14 @@
       if (!tagBox[i] || !tagBox[i].w) tagBox[i] = { w: el.offsetWidth || 130, h: el.offsetHeight || 66 };
       list.push({ el, i, x: (v3.x + 1) / 2 * w, y: (1 - v3.y) / 2 * h, z: v3.z, behind: v3.z > 1, bw: tagBox[i].w + 8, bh: tagBox[i].h + 6 });
     });
+    const hel = learnHut && tags[ISL.length];
+    if (hel) {
+      const k = ISL.length; v3.copy(hutTag).project(camera);
+      if (!tagBox[k] || !tagBox[k].w) tagBox[k] = { w: hel.offsetWidth || 130, h: hel.offsetHeight || 66 };
+      const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h;
+      // unlike an island sign, it hides when the hut is off the screen (the map turns), rather than sticking to the edge
+      list.push({ el: hel, i: k, x, y, z: v3.z, behind: v3.z > 1 || x < -40 || x > (tagSafe.right || w) + 40 || y < tagSafe.top || y > h + 80, bw: tagBox[k].w + 8, bh: tagBox[k].h + 6 });
+    }
     // Keep every sign on screen, below the top buttons and left of the island list.
     if (!tagSafe.ok) measureTagSafe();
     const L = 4, R = (tagSafe.right || w) - 4, T = tagSafe.top + 4, Bm = h - 4;
@@ -1298,7 +1520,7 @@
     $('journey').classList.remove('hidden');
     $('mapBtn').classList.add('hidden');
     document.documentElement.classList.remove('inrun');
-    ['qcard', 'answers', 'feedback', 'result', 'intro', 'bonus', 'review'].forEach(id => $(id).classList.add('hidden'));
+    ['qcard', 'answers', 'feedback', 'result', 'intro', 'bonus', 'review', 'lessons'].forEach(id => $(id).classList.add('hidden'));
     if (has3D) { activeScene = mapScene; buildTags(); }
     refreshAll();
   }
@@ -1334,7 +1556,7 @@
     if (!sid || wiping) return;
     $('result').classList.add('hidden');
     if (houseOpen()) hideHouse();
-    ['wardrobe', 'inventory', 'progress'].forEach(id => $(id).classList.add('hidden'));
+    ['wardrobe', 'inventory', 'progress', 'lessons'].forEach(id => $(id).classList.add('hidden'));
     wipe(() => startRunNow(i));
   }
   // remembers for this tab only that a game is under way, so a reload can explain the lost game
@@ -1921,7 +2143,7 @@
 
   // keyboard: 1/2/3 or A/B/C to answer, H for a hint, Enter for next
   addEventListener('keydown', e => {
-    if (!run || !$('logoutAsk').classList.contains('hidden') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (!run || !$('logoutAsk').classList.contains('hidden') || !$('lessons').classList.contains('hidden') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (run.state === 'bonus') {
       const k = { '1': 0, '2': 1, '3': 2, a: 0, b: 1, c: 2 }[e.key.toLowerCase()];
       const q = run.bonus[run.bonus.length - 1];
@@ -2735,7 +2957,7 @@
       body.appendChild(grid);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'next'; b.textContent = 'Decorate my house';
       b.addEventListener('click', () => { closeInventory(); openHouse(); });
-      body.appendChild(b);
+      const foot = document.createElement('div'); foot.className = 'pfoot'; foot.appendChild(b); body.appendChild(foot);
     }
   }
   document.querySelectorAll('.invtabs button').forEach(b => b.addEventListener('click', () => { inv.tab = b.dataset.tab; drawInventory(); }));

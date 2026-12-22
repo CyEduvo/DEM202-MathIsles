@@ -734,3 +734,85 @@ html.inrun .dock{display:none}
   #jlist .row small{font-size:clamp(12.5px,1.4vh,15.5px);margin-top:2px}
   #jlist .row .stars{font-size:clamp(13px,1.6vh,18px)}
 }
+
+/* ---- one spacing rhythm inside panels: 8 / 12 / 20 px ---- */
+.invbody>p.muted{margin:0 0 4px}
+.invbody h4{margin:20px 0 10px;font-size:15px;line-height:1.2}
+.invbody>h4:first-child,.invbody>p.muted+h4{margin-top:12px}
+.invbody .invgrid+h4,.invbody .wrow+h4{margin-top:22px}
+.pfoot{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-start;margin-top:20px;padding-top:16px;border-top:2px dashed #f0dcb0}
+.pfoot .next,.pfoot .ghost{min-height:48px}
+.invgrid.small .invcard{padding:12px 8px 12px}
+.invcard .pic{margin-bottom:4px}
+@media(max-width:640px){.pfoot>*{flex:1}}
+/* bottom panels on tablets and phones keep one height, so the 3D view above never jumps when you switch tabs */
+@media(max-width:900px) and (min-height:641px){
+  .wpanel{height:56vh;height:56dvh;max-height:none}
+  .hpanel{height:50vh;height:50dvh;max-height:none}
+}
+/* phones: every wardrobe tab visible (two rows of three), and the intro line makes room for the choices */
+@media(max-width:640px){
+  .wpanel{height:64vh;height:64dvh}
+  #wIntro{display:none}
+  .wtabs:not(.invtabs):not(.htabs){display:grid;grid-template-columns:repeat(3,1fr);overflow:visible;gap:6px}
+  .wtabs button{min-height:38px;padding:4px 6px}
+  .whead{margin-bottom:4px}
+}
+/* the island intro: no single word left alone on a line */
+#intro .banner p,#intro .banner div{text-wrap:balance}
+/* the house panel: its list fills the space, so Close and Save always sit at the bottom */
+.hpanel{display:flex;flex-direction:column}
+.hpanel>*{flex-shrink:0}
+.hpanel #hBody{flex:1 1 auto;min-height:0;overflow-y:auto}
+
+/* ---- the Learning Hut ---- */
+.tag.hutTag{background:linear-gradient(#1fc7c2,#0e9a9a);border-color:#e9fffc;color:#fff;box-shadow:0 4px 0 #0b6f70,0 8px 16px rgba(5,40,52,.3)}
+.tag.hutTag small{display:flex;align-items:center;justify-content:center;gap:4px;color:#d9fffb}
+.tag.hutTag small svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round}
+.tag.hutTag strong{color:#fff}
+.tag.hutTag .sub{display:block;font-size:11px;font-weight:800;color:#d9fffb}
+.tag.hutTag::after{border-top-color:#0e9a9a}
+#lessons{z-index:38}
+.lpanel{width:min(760px,100%);display:flex;flex-direction:column;gap:14px;border-top:8px solid var(--lagoon);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto}
+.lpanel .phead p{margin:2px 0 0}
+.lisl{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
+.lisl button{flex:none;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;min-height:44px;border-radius:999px;background:#fff;border:2px solid #f0dcb0;font-weight:800;color:var(--ink);white-space:nowrap}
+.lisl button .dot{width:30px;height:30px;font-size:14px}
+.lisl button.on{border-color:var(--tc);background:#fffaf0;box-shadow:0 0 0 2px var(--tc) inset}
+.lisl .done{font-style:normal;color:var(--ok);font-weight:900}
+.lcard{background:#fff;border-radius:20px;border:2px solid #f0dcb0;border-left:10px solid var(--tc);padding:18px 22px 20px;display:flex;flex-direction:column;gap:10px;min-height:280px}
+.lcard.flip{animation:cardFlip .3s ease-out}
+@keyframes cardFlip{from{opacity:0;transform:translateX(14px)}}
+.lcard small{font-weight:800;color:var(--wood);text-transform:uppercase;letter-spacing:.5px;font-size:12.5px}
+.lcard h3{font-family:"Lilita One";font-size:clamp(22px,3vw,30px);color:var(--deep);margin:0;line-height:1.15}
+.lcard>p{margin:0;font-size:17px;line-height:1.5}
+.lex{background:#f4fbfb;border:2px dashed #9edfdd;border-radius:14px;padding:10px 14px}
+.lex b{display:block;font-size:12.5px;text-transform:uppercase;letter-spacing:.5px;color:#0e8c8a;margin-bottom:4px}
+.lex div div{font:700 17px/1.6 Nunito,system-ui,sans-serif;color:var(--deep)}
+.ltip{margin:0;background:#fff6dc;border-radius:12px;padding:8px 12px;font-weight:700;color:#6b4a12}
+.ltip b{color:#b77b00;margin-right:4px}
+.lnav{display:flex;align-items:center;gap:12px}
+.lnav .ghost,.lnav .next{min-height:48px;min-width:110px}
+.lnav .ghost:disabled{opacity:.45}
+.ldots{flex:1;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.ldots button{width:12px;height:12px;min-height:0;padding:0;border-radius:50%;background:#e8d6b0;border:0}
+.ldots button.on{background:var(--lagoon);transform:scale(1.25)}
+.lpanel .pfoot{margin-top:0}
+.lpanel .pfoot .ghost{border-color:var(--lagoon);color:#0b6f70}
+.introBtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.introBtns .next,.introBtns .ghost{margin:0;min-height:48px}
+#intro .introBtns .next{margin-top:0}
+@media(max-width:640px){
+  .lpanel{padding:16px}
+  .lcard{padding:14px 16px 16px;min-height:0}
+  .lcard>p,.lex div div{font-size:16px}
+  .lnav .ghost,.lnav .next{min-width:88px}
+}
+@media(prefers-reduced-motion:reduce){.lcard.flip{animation:none}}
+.lpanel>*{flex-shrink:0}                       /* the panel scrolls; its parts never squash into each other */
+@media(min-width:641px){.lisl{flex-wrap:wrap;overflow:visible;padding-bottom:2px}}
+@media(max-height:820px){.lpanel{gap:10px;padding-top:14px;padding-bottom:14px}.lcard{min-height:0;gap:8px;padding-top:14px;padding-bottom:14px}.lpanel .pfoot{padding-top:10px}}
+.lpanel .phead .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.lpanel #lessPlay{border-color:var(--lagoon);color:#0b6f70;white-space:nowrap}
+@media(max-width:640px){.lpanel .phead{flex-wrap:wrap}.lpanel .phead .acts{width:100%}.lpanel .phead .acts>*{flex:1}}
+@media(max-width:640px){.lpanel .phead .acts #lessPlay{flex:1 1 auto;padding:0 12px}.lpanel .phead .acts #lessClose{flex:0 0 96px}}
