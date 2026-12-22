@@ -206,7 +206,7 @@ window.Backend = (() => {
   }
   async function lecturerSignUp(email, password) {
     const { data, error } = await sb.auth.signUp({ email: String(email).trim(), password });
-    if (error) throw new Error(nice(error));
+    if (error) throw new Error(/already registered|already exists|User already/i.test(error.message) ? 'An account with that email already exists. Sign in with its password, or delete the user in Supabase (Authentication, then Users) and create it again.' : nice(error));
     return !!data.session;
   }
   async function isLecturer() {
