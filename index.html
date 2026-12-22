@@ -6,7 +6,7 @@
 <script>
 /* Is this page an old copy? Compare with version.json (never cached) and, if a newer version is out,
    open the page again once at a fresh address, so old and new files are never mixed. */
-window.BUILD = '20261222-0315';
+window.BUILD = '20261222-0324';
 (function () {
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -29,7 +29,7 @@ window.BUILD = '20261222-0315';
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preload" as="script" href="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261222-0315">
+<link rel="stylesheet" href="css/style.css?v=20261222-0324">
 </head>
 <body>
 <div id="stage"></div>
@@ -52,11 +52,11 @@ window.BUILD = '20261222-0315';
 <!-- Game buttons, always at the top right (sign-in screens too) -->
 <div id="sys" role="toolbar" aria-label="Game settings">
   <button type="button" class="rb musicBtn" aria-pressed="true" title="Music: on" aria-label="Music: on">
-    <svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11"/></svg>
-    <svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+    <svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3.4 11a6.6 6.6 0 1 1 6.6 6.6H3c-.8 0-1.1-.9-.5-1.4l1.5-1.3A6.5 6.5 0 0 1 3.4 11z"/><path class="ridge" d="M16.6 11c0 2.7-2.1 4.6-4.6 4.6-2.1 0-3.7-1.6-3.7-3.5 0-1.6 1.2-2.8 2.7-2.8 1.2 0 2.1.9 2.1 2"/><path d="M18.6 8.8a3.4 3.4 0 0 1 0 4.4M21 6.6a6.6 6.6 0 0 1 0 8.8"/></svg>
+    <svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3.4 11a6.6 6.6 0 1 1 6.6 6.6H3c-.8 0-1.1-.9-.5-1.4l1.5-1.3A6.5 6.5 0 0 1 3.4 11z"/><path class="ridge" d="M16.6 11c0 2.7-2.1 4.6-4.6 4.6-2.1 0-3.7-1.6-3.7-3.5 0-1.6 1.2-2.8 2.7-2.8 1.2 0 2.1.9 2.1 2"/><path d="M18.2 9l3.8 3.8M22 9l-3.8 3.8"/></svg>
   </button>
   <button type="button" class="rb gfxBtn" title="Graphics" aria-label="Graphics">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2.5"/><path d="M9 20h6M12 16.5V20"/><path d="M7.5 13l3-3.5 2 2 3.5-4" /></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle class="fill" cx="18" cy="6" r="2.3"/><path d="M2.8 19.2c2-1.3 4-1.3 6 0s4 1.3 6 0 4-1.3 6.4 0"/><path d="M5.8 16.6c1.6-2.4 7.2-2.4 8.8 0"/><path d="M10.4 15.6c-.2-2.8.4-5.2 1.6-6.8"/><path d="M12 8.8c-1.4-1.3-3.6-1.4-5-.2M12 8.8c1.2-1.5 3.4-1.8 4.9-.8M12 8.8c-.2-1.7-1.3-2.9-3-3.2"/></svg>
     <span class="badge" aria-hidden="true">A</span>
   </button>
   <button type="button" class="rb" id="fsBtn" title="Full screen" aria-label="Full screen">
@@ -329,15 +329,15 @@ window.BUILD = '20261222-0315';
   </div>
 </section>
 
-<script src="config.js?v=20261222-0315"></script>
-<script src="js/questions.js?v=20261222-0315"></script>
-<script src="js/house.js?v=20261222-0315"></script>
-<script src="js/avatar.js?v=20261222-0315"></script>
+<script src="config.js?v=20261222-0324"></script>
+<script src="js/questions.js?v=20261222-0324"></script>
+<script src="js/house.js?v=20261222-0324"></script>
+<script src="js/avatar.js?v=20261222-0324"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="js/backend.js?v=20261222-0315"></script>
-<script src="js/music.js?v=20261222-0315"></script>
-<script src="js/progress.js?v=20261222-0315"></script>
+<script src="js/backend.js?v=20261222-0324"></script>
+<script src="js/music.js?v=20261222-0324"></script>
+<script src="js/progress.js?v=20261222-0324"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/game.js?v=20261222-0315"></script>
+<script src="js/game.js?v=20261222-0324"></script>
 </body>
 </html>

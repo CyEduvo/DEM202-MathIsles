@@ -660,3 +660,63 @@ html.inrun .dock{display:none}
   html.icons3d #bar .dock .ghost{font-size:0;gap:0;width:50px;padding:0;justify-content:center}
   html.icons3d #bar .dock .ghost::before{margin:0;width:30px;height:30px}
 }
+
+/* ---- island toolbar: a bamboo pole tied with rope, glass fishing floats in a rope net, a hibiscus and a starfish ---- */
+#sys{padding:5px 8px;gap:7px;border-radius:999px;border:2px solid #8a5a24;backdrop-filter:none;-webkit-backdrop-filter:none;
+  background:
+    linear-gradient(180deg,rgba(255,250,220,.55),rgba(255,250,220,0) 34%,rgba(90,50,10,0) 70%,rgba(90,50,10,.28)),
+    repeating-linear-gradient(90deg,transparent 0 44px,#a8742e 44px 46px,#f3d68e 46px 47px,transparent 47px 92px),
+    linear-gradient(#e8c26c,#cf9c43);
+  box-shadow:0 4px 0 #7a4720,0 10px 18px rgba(5,40,52,.25),inset 0 0 0 1px rgba(255,240,200,.35)}
+#sys::before,#sys::after{content:"";position:absolute;pointer-events:none;background:center/contain no-repeat;filter:drop-shadow(0 2px 1px rgba(60,25,0,.35))}
+#sys::before{width:30px;height:30px;left:-13px;top:-11px;transform:rotate(-14deg);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='%23ff4f8b' stroke='%23c2185b' stroke-width='1.2'%3E%3Cellipse cx='20' cy='9' rx='7' ry='9'/%3E%3Cellipse cx='20' cy='9' rx='7' ry='9' transform='rotate(72 20 20)'/%3E%3Cellipse cx='20' cy='9' rx='7' ry='9' transform='rotate(144 20 20)'/%3E%3Cellipse cx='20' cy='9' rx='7' ry='9' transform='rotate(216 20 20)'/%3E%3Cellipse cx='20' cy='9' rx='7' ry='9' transform='rotate(288 20 20)'/%3E%3C/g%3E%3Ccircle cx='20' cy='20' r='4' fill='%23ffd23f'/%3E%3Cpath d='M20 20l9-9' stroke='%23ffd23f' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='29' cy='11' r='2' fill='%23fff3a0'/%3E%3C/svg%3E")}
+#sys::after{width:24px;height:24px;right:-9px;bottom:-11px;transform:rotate(18deg);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 2l5 12 13 1-10 8 4 13-12-7-12 7 4-13L2 15l13-1z' fill='%23ff8a3d' stroke='%23c4541a' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cg fill='%23ffd1a1'%3E%3Ccircle cx='20' cy='10' r='1.3'/%3E%3Ccircle cx='28' cy='17' r='1.3'/%3E%3Ccircle cx='25' cy='27' r='1.3'/%3E%3Ccircle cx='15' cy='27' r='1.3'/%3E%3Ccircle cx='12' cy='17' r='1.3'/%3E%3Ccircle cx='20' cy='20' r='1.6'/%3E%3C/g%3E%3C/svg%3E")}
+/* each button is a glass float in a rope net */
+#sys .rb{border:3px solid #e9c98e;color:#fff;
+  background:
+    radial-gradient(circle at 34% 27%,rgba(255,255,255,.85) 0 9%,rgba(255,255,255,0) 22%),
+    repeating-linear-gradient(45deg,transparent 0 8px,rgba(110,62,20,.32) 8px 9.5px),
+    repeating-linear-gradient(-45deg,transparent 0 8px,rgba(110,62,20,.32) 8px 9.5px),
+    radial-gradient(circle at 40% 35%,#7ff0e6,#18b7c4 55%,#0b7e93);
+  box-shadow:inset 0 0 0 1.5px rgba(122,71,32,.45),inset 0 -6px 10px rgba(0,60,80,.35),0 3px 0 #7a4720,0 6px 10px rgba(5,40,52,.25)}
+#sys .musicBtn{background:
+    radial-gradient(circle at 34% 27%,rgba(255,255,255,.85) 0 9%,rgba(255,255,255,0) 22%),
+    repeating-linear-gradient(45deg,transparent 0 8px,rgba(110,62,20,.32) 8px 9.5px),
+    repeating-linear-gradient(-45deg,transparent 0 8px,rgba(110,62,20,.32) 8px 9.5px),
+    radial-gradient(circle at 40% 35%,#8af5b8,#21b873 55%,#0f7f4f)}
+#sys .gfxBtn{background:
+    radial-gradient(circle at 34% 27%,rgba(255,255,255,.85) 0 9%,rgba(255,255,255,0) 22%),
+    repeating-linear-gradient(45deg,transparent 0 8px,rgba(110,62,20,.32) 8px 9.5px),
+    repeating-linear-gradient(-45deg,transparent 0 8px,rgba(110,62,20,.32) 8px 9.5px),
+    radial-gradient(circle at 40% 35%,#8fd0ff,#2f8fe0 55%,#1b5fae)}
+#sys .rb.exit{background:
+    radial-gradient(circle at 34% 27%,rgba(255,255,255,.85) 0 9%,rgba(255,255,255,0) 22%),
+    repeating-linear-gradient(45deg,transparent 0 8px,rgba(110,62,20,.32) 8px 9.5px),
+    repeating-linear-gradient(-45deg,transparent 0 8px,rgba(110,62,20,.32) 8px 9.5px),
+    radial-gradient(circle at 40% 35%,#ffb39b,#ff6b4a 55%,#c73c22)}
+#sys .rb.off{background:
+    radial-gradient(circle at 34% 27%,rgba(255,255,255,.8) 0 9%,rgba(255,255,255,0) 22%),
+    repeating-linear-gradient(45deg,transparent 0 8px,rgba(110,62,20,.28) 8px 9.5px),
+    repeating-linear-gradient(-45deg,transparent 0 8px,rgba(110,62,20,.28) 8px 9.5px),
+    radial-gradient(circle at 40% 35%,#dfe9e6,#a9bdb8 55%,#7d918d)}
+#sys .rb,#sys .rb.exit,#sys .rb.off{box-shadow:inset 0 0 0 1.5px rgba(122,71,32,.45),inset 0 -6px 10px rgba(0,50,70,.3),0 3px 0 #7a4720,0 6px 10px rgba(5,40,52,.25)}
+#sys .rb:active{box-shadow:inset 0 0 0 1.5px rgba(122,71,32,.45),inset 0 -4px 8px rgba(0,50,70,.3),0 1px 0 #7a4720}
+#sys .rb svg{filter:drop-shadow(0 1.5px 0 rgba(20,30,40,.45))}
+#sys .rb svg .fill{fill:currentColor;stroke:none}
+#sys .rb svg .ridge{stroke:rgba(15,90,60,.75);stroke-width:1.4}
+#sys .gfxBtn svg .fill{fill:#ffe066}
+#sys .musicBtn svg{width:26px;height:26px}
+#sys .musicBtn svg .fill{fill:#fff4e2}
+#sys .musicBtn svg .ridge{stroke:#f07a5c;stroke-width:1.8}
+#sys .gfxBtn svg{width:25px;height:25px}
+#sys .rb .badge{background:#ffd23f;border-color:#fff8e8;box-shadow:0 2px 0 #b77b00}
+@media(max-width:640px){
+  #sys{padding:4px 6px;gap:4px}
+  #sys::before{width:24px;height:24px;left:-10px;top:-9px}
+  #sys::after{width:20px;height:20px;right:-7px;bottom:-9px}
+  #bar .pill:nth-of-type(3){margin-right:196px}
+}
+@media(prefers-reduced-motion:no-preference){#sys .rb:hover svg{animation:floatBob .9s ease-in-out infinite}}
+@keyframes floatBob{50%{transform:translateY(-1.5px) rotate(-4deg)}}

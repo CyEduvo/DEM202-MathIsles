@@ -833,14 +833,18 @@
     return g;
   }
   function addGulls(scene, n, cz = 0) { for (let i = 0; i < n; i++) { const g = gull(); g.userData.cz = cz; scene.add(g); fx.push({ obj: g, kind: 'gull', phase: g.userData.phase }); } }
-  function jumpFish(scene, x, z) {
+  // a fish leaps out of the water and dives back in, travelling 2 units along `heading` (0 = towards +z)
+  function jumpFish(scene, x, z, heading = Math.random() * Math.PI * 2) {
     const f = new THREE.Group();
     const b = mesh(new THREE.SphereGeometry(0.3, 10, 8), mat(0xff8a3d, { flatShading: false })); b.scale.set(0.6, 0.8, 1.6); f.add(b);
     const t = mesh(new THREE.ConeGeometry(0.25, 0.4, 4), mat(0xffb238)); t.rotation.x = -Math.PI / 2; t.position.z = -0.6; f.add(t);
     f.position.set(x, -0.5, z); scene.add(f);
     ripple(scene, f.position, 0.4); sfxSoft();
-    const dir = Math.random() < 0.5 ? 1 : -1;
-    tween(1.1, k => { f.position.y = -0.5 + Math.sin(Math.PI * k) * 2.4; f.position.x = x + dir * k * 2; f.rotation.z = -dir * (k - 0.5) * 2.4; f.rotation.y = dir * Math.PI / 2; }, () => { emit(scene, 'splash', f.position, 0.3); ripple(scene, f.position, 0.4); scene.remove(f); });
+    const hx = Math.sin(heading), hz = Math.cos(heading), len = 2, hgt = 2.4;
+    tween(1.1, k => {
+      f.position.set(x + hx * len * k, -0.5 + Math.sin(Math.PI * k) * hgt, z + hz * len * k);
+      f.rotation.set(-Math.atan2(Math.cos(Math.PI * k) * Math.PI * hgt, len), heading, 0, 'YXZ');   // nose follows the arc
+    }, () => { emit(scene, 'splash', f.position, 0.3); ripple(scene, f.position, 0.4); scene.remove(f); });
   }
   function sfxSoft() { /* fish splashes stay silent so the music is not busy */ }
 
@@ -870,10 +874,13 @@
     w.traverse(o => { if (o.isMesh) o.castShadow = true; });
     return { dolphin: d, tail: w };
   }
-  function seaSpot(minR, maxR) {   // a point of open sea, away from the islands
-    for (let t = 0; t < 20; t++) {
+  const openSea = (x, z, gap = 8) => islandMeshes.every(g => Math.hypot(g.position.x - x, g.position.z - z) > gap);
+  function seaSpot(minR, maxR, heading, travel) {   // a point of open sea; with heading and travel, the whole path stays clear of the islands
+    for (let t = 0; t < 30; t++) {
       const a = Math.random() * Math.PI * 2, r = minR + Math.random() * (maxR - minR), x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (islandMeshes.every(g => Math.hypot(g.position.x - x, g.position.z - z) > 8)) return [x, z];
+      if (!openSea(x, z)) continue;
+      if (travel && ![0.25, 0.5, 0.75, 1].every(k => openSea(x + Math.sin(heading) * travel * k, z + Math.cos(heading) * travel * k))) continue;
+      return [x, z];
     }
     return null;
   }
@@ -903,11 +910,12 @@
     seaClock -= dt; if (seaClock > 0) return;
     seaClock = 5 + Math.random() * 7;
     if (!seaKit) seaKit = makeSeaKit();
-    const roll = Math.random(), spot = seaSpot(9, 22); if (!spot) return;
-    const [x, z] = spot, heading = Math.random() * Math.PI * 2;
+    const roll = Math.random(), heading = Math.random() * Math.PI * 2;
+    const spot = seaSpot(9, 22, heading, roll < 0.6 ? 10.5 : 3); if (!spot) return;   // dolphins travel up to 9 units (and a second one 1.6 to the side)
+    const [x, z] = spot;
     if (roll < 0.6) { leapDolphin(x, z, heading, 0); if (Math.random() < 0.55) leapDolphin(x + Math.cos(heading) * 1.6, z - Math.sin(heading) * 1.6, heading, 280); }
     else if (roll < 0.8) waveTail(x, z);
-    else for (let i = 0; i < 3; i++) setTimeout(() => { if (mapScene && activeScene === mapScene) jumpFish(mapScene, x + i * 0.8, z + (i % 2) * 0.6); }, i * 220);
+    else for (let i = 0; i < 3; i++) setTimeout(() => { if (mapScene && activeScene === mapScene) jumpFish(mapScene, x + Math.cos(heading) * i * 0.7, z - Math.sin(heading) * i * 0.7, heading); }, i * 220);   // a little school, side by side
   }
 
   // ---------------- engine ----------------
@@ -1182,7 +1190,7 @@
     if (activeScene === runScene && explorer && !reduce) {
       fishClock -= dt;
       if (run && isVolcano(run.isl)) { if (Math.random() < dt * 3) emit(runScene, 'ember', new THREE.Vector3((Math.random() - 0.5) * 12, 0.1, explorer.position.z - 3 - Math.random() * 12), 0.3); }
-      else if (fishClock <= 0) { fishClock = 6 + Math.random() * 6; jumpFish(runScene, (Math.random() < 0.5 ? -1 : 1) * (4.5 + Math.random() * 1.5), explorer.position.z - 6 - Math.random() * 8); }
+      else if (fishClock <= 0) { fishClock = 6 + Math.random() * 6; const fz = explorer.position.z - 6 - Math.random() * 8; if (!runGoal || fz > runGoal.position.z + 9) jumpFish(runScene, (Math.random() < 0.5 ? -1 : 1) * (4.6 + Math.random() * 0.6), fz, Math.random() < 0.5 ? 0 : Math.PI); }   // in open water: clear of the stones and the cliffs, leaping along the river
       if (run && run.state === 'ask') explorer.userData.arms.forEach(([a, sx]) => { a.rotation.z = sx * (0.35 + Math.sin(time * 4) * 0.12); });
     }
     // the sun's shadow box follows the hero, so a small shadow map stays sharp
