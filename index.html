@@ -6,7 +6,7 @@
 <script>
 /* Is this page an old copy? Compare with version.json (never cached) and, if a newer version is out,
    open the page again once at a fresh address, so old and new files are never mixed. */
-window.BUILD = '20261222-0145';
+window.BUILD = '20261222-0239';
 (function () {
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -25,7 +25,7 @@ window.BUILD = '20261222-0145';
 <meta name="claude:search" content="A 3D Hawaiian island-hopping maths game for a diploma maths course, with beach music. Students sign in with their student ID, jump across lava-rock stones by picking the right answer as questions go from easy to hard, get hints from a hornbill guide, and meet a cartoon crocodile when they are wrong. Each student has a progress page with a radar chart. A beach quiz game, seaside maths adventure and revision tool.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261222-0145">
+<link rel="stylesheet" href="css/style.css?v=20261222-0239">
 </head>
 <body>
 <div id="stage"></div>
@@ -37,10 +37,12 @@ window.BUILD = '20261222-0145';
   <div class="pill"><span class="ic coin" aria-hidden="true">c</span>Coins <b id="coinCount">0</b></div>
   <div class="grow"></div>
   <button class="ghost hidden" id="mapBtn">Back to the map</button>
-  <button class="ghost" id="wardBtn">Wardrobe</button>
-  <button class="ghost" id="invBtn">Inventory</button>
-  <button class="ghost" id="houseBtn">My house</button>
-  <button class="ghost" id="progressBtn">My progress</button>
+  <nav class="dock" aria-label="Menu">
+    <button class="ghost" id="wardBtn" title="Wardrobe">Wardrobe</button>
+    <button class="ghost" id="invBtn" title="Inventory">Inventory</button>
+    <button class="ghost" id="houseBtn" title="My house">My house</button>
+    <button class="ghost" id="progressBtn" title="My progress">My progress</button>
+  </nav>
 </div>
 
 <!-- Game buttons, always at the top right (sign-in screens too) -->
@@ -281,7 +283,7 @@ window.BUILD = '20261222-0145';
 <section id="house" class="hidden" aria-labelledby="hTitle">
   <div class="card wpanel hpanel">
     <div class="whead"><h2 id="hTitle">My house</h2><span class="wcoins" id="hCount"></span></div>
-    <p class="muted" id="hHelp">Tap something in the room to pick it, then drag it to move it. Add your trophies and things below.</p>
+    <p class="muted" id="hHelp">Tap the floor to walk around (or use the arrow keys). Tap something to pick it, then drag it to move it. Add your trophies and things below.</p>
     <div class="hsel hidden" id="hSel"><strong id="hSelName"></strong><button type="button" class="ghost" id="hTurn">Turn</button><button type="button" class="ghost" id="hRemove">Put away</button></div>
     <div class="wtabs htabs" role="tablist"><button type="button" role="tab" data-tab="trophies">Trophies</button><button type="button" role="tab" data-tab="decor">Things</button></div>
     <div id="hBody" class="wbody"></div>
@@ -316,15 +318,15 @@ window.BUILD = '20261222-0145';
   </div>
 </section>
 
-<script src="config.js?v=20261222-0145"></script>
-<script src="js/questions.js?v=20261222-0145"></script>
-<script src="js/house.js?v=20261222-0145"></script>
-<script src="js/avatar.js?v=20261222-0145"></script>
+<script src="config.js?v=20261222-0239"></script>
+<script src="js/questions.js?v=20261222-0239"></script>
+<script src="js/house.js?v=20261222-0239"></script>
+<script src="js/avatar.js?v=20261222-0239"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="js/backend.js?v=20261222-0145"></script>
-<script src="js/music.js?v=20261222-0145"></script>
-<script src="js/progress.js?v=20261222-0145"></script>
+<script src="js/backend.js?v=20261222-0239"></script>
+<script src="js/music.js?v=20261222-0239"></script>
+<script src="js/progress.js?v=20261222-0239"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/game.js?v=20261222-0145"></script>
+<script src="js/game.js?v=20261222-0239"></script>
 </body>
 </html>

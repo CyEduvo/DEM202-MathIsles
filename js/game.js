@@ -264,7 +264,7 @@
   function makeSea(scene, size, cx = 0, cz = 0) {
     const g = new THREE.PlaneGeometry(size, size, 70, 70);
     g.rotateX(-Math.PI / 2);
-    const m = new THREE.MeshStandardMaterial({ color: 0x12c6d6, roughness: 0.25, metalness: 0.05, flatShading: true, transparent: true, opacity: 0.78 });
+    const m = new THREE.MeshStandardMaterial({ color: 0x14c4d4, roughness: 0.62, metalness: 0, flatShading: true, transparent: true, opacity: 0.8 });   // soft sparkle on the waves, no harsh white glare
     const uni = { uTime: { value: 0 }, uAmp: { value: reduce ? 0 : 1 } };
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, uni);
@@ -836,6 +836,72 @@
   }
   function sfxSoft() { /* fish splashes stay silent so the music is not busy */ }
 
+  // ---------- sea life on the map: dolphins leap, a whale waves its tail, little fish jump ----------
+  let seaKit = null, seaClock = 4;
+  function makeSeaKit() {
+    const sm = (c, o) => mat(c, Object.assign({ flatShading: false, roughness: 0.45 }, o));
+    const blue = sm(0x5b8fc0), belly = sm(0xe3eef5), dark = mat(0x10253a, { flatShading: false });
+    // a dolphin, nose towards +z
+    const d = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 12), blue); body.scale.set(0.62, 0.62, 1.55); d.add(body);
+    const bel = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 10), belly); bel.scale.set(0.55, 0.45, 1.35); bel.position.set(0, -0.1, 0.06); d.add(bel);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.42, 12), blue); nose.rotation.x = Math.PI / 2; nose.position.set(0, -0.05, 0.92); d.add(nose);
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 4), blue); fin.scale.z = 0.3; fin.rotation.x = -0.6; fin.position.set(0, 0.36, -0.05); d.add(fin);
+    for (const sx of [-1, 1]) {
+      const pf = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 6), blue); pf.scale.set(1.1, 0.15, 0.55); pf.position.set(sx * 0.33, -0.16, 0.25); pf.rotation.z = sx * 0.5; d.add(pf);
+      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 6), blue); fl.scale.set(1.3, 0.14, 0.55); fl.position.set(sx * 0.2, 0, -0.85); fl.rotation.y = sx * 0.5; d.add(fl);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), dark); eye.position.set(sx * 0.24, 0.06, 0.55); d.add(eye);
+    }
+    d.scale.setScalar(1.5);
+    d.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    // a whale's tail, rising out of the water
+    const w = new THREE.Group(), wm = sm(0x3c5f86), wl = sm(0xc9d8e4);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.55, 2.2, 14), wm); stem.position.y = 1.1; w.add(stem);
+    for (const sx of [-1, 1]) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.8, 14, 8), sx < 0 ? wm : wm); f.scale.set(1.3, 0.38, 0.16); f.position.set(sx * 0.85, 2.35, 0); f.rotation.z = sx * 0.35; w.add(f);
+      const u = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 6), wl); u.scale.set(1.2, 0.3, 0.12); u.position.set(sx * 0.82, 2.3, 0.06); u.rotation.z = sx * 0.35; w.add(u); }
+    w.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    return { dolphin: d, tail: w };
+  }
+  function seaSpot(minR, maxR) {   // a point of open sea, away from the islands
+    for (let t = 0; t < 20; t++) {
+      const a = Math.random() * Math.PI * 2, r = minR + Math.random() * (maxR - minR), x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (islandMeshes.every(g => Math.hypot(g.position.x - x, g.position.z - z) > 8)) return [x, z];
+    }
+    return null;
+  }
+  function leapDolphin(x, z, heading, delay) {
+    const d = seaKit.dolphin.clone(); d.visible = false; mapScene.add(d);
+    const len = 7 + Math.random() * 2, hgt = 2.8 + Math.random() * 0.8, hx = Math.sin(heading), hz = Math.cos(heading);
+    setTimeout(() => {
+      if (!mapScene || activeScene !== mapScene) { mapScene && mapScene.remove(d); return; }
+      d.visible = true; ripple(mapScene, new THREE.Vector3(x, 0, z), 0.6); emit(mapScene, 'splash', new THREE.Vector3(x, 0.2, z), 0.35);
+      tween(1.5, k => {
+        const y = -0.6 + Math.sin(Math.PI * k) * hgt;
+        d.position.set(x + hx * len * k, y, z + hz * len * k);
+        d.rotation.set(-Math.atan2(Math.cos(Math.PI * k) * Math.PI * hgt, len), heading, 0, 'YXZ');   // nose follows the arc
+      }, () => { const p = d.position; emit(mapScene, 'splash', new THREE.Vector3(p.x, 0.2, p.z), 0.45); ripple(mapScene, new THREE.Vector3(p.x, 0, p.z), 0.7); mapScene.remove(d); });
+    }, delay);
+  }
+  function waveTail(x, z) {
+    const w = seaKit.tail.clone(); w.position.set(x, -2.6, z); w.rotation.y = Math.random() * Math.PI; mapScene.add(w);
+    ripple(mapScene, new THREE.Vector3(x, 0, z), 1.2);
+    tween(3.2, k => {
+      const up = k < 0.3 ? k / 0.3 : k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;   // rise, wave, slap back down
+      w.position.y = -2.6 + up * 2.4; w.rotation.x = (k < 0.7 ? Math.sin(k * 9) * 0.12 : -(k - 0.7) * 2.2);
+    }, () => { emit(mapScene, 'splash', new THREE.Vector3(x, 0.3, z), 0.9); ripple(mapScene, new THREE.Vector3(x, 0, z), 1.4); mapScene.remove(w); });
+  }
+  function seaLife(dt) {
+    if (reduce || !mapScene) return;
+    seaClock -= dt; if (seaClock > 0) return;
+    seaClock = 5 + Math.random() * 7;
+    if (!seaKit) seaKit = makeSeaKit();
+    const roll = Math.random(), spot = seaSpot(9, 22); if (!spot) return;
+    const [x, z] = spot, heading = Math.random() * Math.PI * 2;
+    if (roll < 0.6) { leapDolphin(x, z, heading, 0); if (Math.random() < 0.55) leapDolphin(x + Math.cos(heading) * 1.6, z - Math.sin(heading) * 1.6, heading, 280); }
+    else if (roll < 0.8) waveTail(x, z);
+    else for (let i = 0; i < 3; i++) setTimeout(() => { if (mapScene && activeScene === mapScene) jumpFish(mapScene, x + i * 0.8, z + (i % 2) * 0.6); }, i * 220);
+  }
+
   // ---------------- engine ----------------
   // ---------- graphics quality: picks itself from how fast this computer draws ----------
   // level 0 = sharp with shadows, 1 = normal, 2 = light (for slow lab computers)
@@ -853,7 +919,7 @@
     if (!renderer) return;
     renderer.setPixelRatio(quality.ratio);
     resize();
-    [mapScene, runScene, wardScene].forEach(sc => { if (sc && sc.userData.sun) sc.userData.sun.castShadow = quality.shadows; });
+    [mapScene, runScene, wardScene, houseScene, chestScene].forEach(sc => { if (sc && sc.userData.sun) sc.userData.sun.castShadow = quality.shadows; });
     renderer.shadowMap.needsUpdate = true;
     perf.settle = 1.5;            // ignore the frames right after a change
     graphicsLabel();
@@ -1064,16 +1130,22 @@
         u.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (0.3 + Math.sin(time * 6 + u.phase) * 0.5); });
       }
     }
-    if (camera.view && camera.view.enabled && !(wardScene && activeScene === wardScene) && !(houseScene && activeScene === houseScene)) camera.clearViewOffset();   // only the wardrobe shifts the view
+    if (camera.view && camera.view.enabled && activeScene !== mapScene && !(wardScene && activeScene === wardScene) && !(houseScene && activeScene === houseScene)) camera.clearViewOffset();   // only the map, wardrobe and house shift the view
     if (activeScene === mapScene) {
       if (!reduce) mapAngle += dt * 0.04;
-      const far = Math.min(1.6, Math.max(1, 0.9 / camera.aspect));   // tall, narrow screens (phones) step back so every island fits
-      const top = Math.min(1.7, Math.max(1, camera.aspect / 1.5));   // wide, short screens (phones held sideways) look down more, so the islands spread out
+      // the islands sit in the middle of the open sea: beside the island list and below the top bar
+      const W = stageSize.w, H = stageSize.h, jl = $('journey'), side = jl && !jl.classList.contains('hidden') && jl.offsetWidth ? jl.offsetWidth + 28 : 0;
+      const barH = W > 640 && H > 500 ? 66 : 0;
+      if (side || barH) camera.setViewOffset(W, H, side / 2, -barH / 2, W, H); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
+      const aspect = Math.max(0.3, (W - side) / Math.max(1, H - barH));
+      const far = Math.min(1.6, Math.max(1, 0.9 / aspect, 0.82 + aspect * 0.12));   // tall, narrow screens (phones) and very wide ones step back so every island fits
+      const top = Math.min(1.45, Math.max(1, aspect / 1.5));   // wide, short screens (phones held sideways) look down more, so the islands spread out
       camera.position.set(Math.cos(mapAngle) * 40 * far / top, 25 * far * top, Math.sin(mapAngle) * 40 * far / top);
       camera.lookAt(0, 3.5 + 11 * (far - 1), 0);   // and look a little higher, so the islands sit lower, clear of the buttons
       islandMeshes.forEach((g, i) => { const f = g.userData.flag; if (f && !reduce) f.rotation.y = Math.sin(time * 3 + i) * 0.25; });
       mapScene.children.forEach(c => { if (c.userData.cloud) { const a = Math.atan2(c.position.z, c.position.x) + c.userData.cloud * dt; const r = Math.hypot(c.position.x, c.position.z); c.position.x = Math.cos(a) * r; c.position.z = Math.sin(a) * r; } });
       placeTags();
+      seaLife(dt);
     } else if (houseScene && activeScene === houseScene) {
       houseFrame(dt, time);
     } else if (chestScene && activeScene === chestScene) {
@@ -1194,6 +1266,8 @@
 
   // ---------------- views ----------------
   function showMap() {
+    if (houseOpen()) hideHouse();
+    $('wardrobe').classList.add('hidden');
     $('journey').classList.remove('hidden');
     $('mapBtn').classList.add('hidden');
     document.documentElement.classList.remove('inrun');
@@ -1232,6 +1306,8 @@
   function startRun(i) {
     if (!sid || wiping) return;
     $('result').classList.add('hidden');
+    if (houseOpen()) hideHouse();
+    ['wardrobe', 'inventory', 'progress'].forEach(id => $(id).classList.add('hidden'));
     wipe(() => startRunNow(i));
   }
   // remembers for this tab only that a game is under way, so a reload can explain the lost game
@@ -1392,7 +1468,8 @@
     const out = !o.ok && run.lives <= 0;
     run.outOfLives = out;
     [...$('answers').children].forEach((b, j) => { b.disabled = true; if (j === rightK) b.classList.add('right'); else if (j === k) b.classList.add('wrong'); });
-    const showFb = () => { feedback(q, o); };
+    const thisRun = run;
+    const showFb = () => { if (run === thisRun) feedback(q, o); };   // not if the student left the island while the jump was playing
     if (!has3D) { sfx(o.ok ? 'right' : 'wrong'); if (o.ok) hudPop('+' + gained + ' coins', 'good'); else hudPop(out ? 'Out of lives!' : '−1 life', 'bad'); showFb(); return; }
     const st = stonesNow[k];
     const dest = new THREE.Vector3(st.position.x, 0.4, st.position.z);
@@ -1658,7 +1735,8 @@
     const local = B.rules.score(run.isl.id, rows, seconds);
     run.review = [...run.qs, ...run.lost].filter(q => !q.correct);       // for the review after the game (read only)
     pending = { token: run.token, rows, local, island: run.isl.id, unsaved: run.unsaved || B.mode !== 'supabase', applied: false };
-    const show = () => { showResult(local, null); saveNow(); };
+    const thisRun = run;
+    const show = () => { if (run === thisRun) showResult(local, null); saveNow(); };   // the game is saved even if the student already left
     if (local.stars > 0) sfx('win');
     if (has3D) {
       const end = new THREE.Vector3(0, 0.5, runGoal.position.z + 1.5);
@@ -2110,6 +2188,8 @@
 
   function openWardrobe(tab, highlight) {
     const r = rec(); if (!r) return;
+    if (houseOpen()) hideHouse();
+    $('inventory').classList.add('hidden'); $('progress').classList.add('hidden');
     ward.gender = r.gender || null;
     ward.draft = AVATAR.clean(r.avatar, ward.gender);
     ward.first = !r.avatar || !r.avatar.species;
@@ -2646,8 +2726,8 @@
   }
   // ---------------- my house: a room to decorate with trophies and things ----------------
   // The 3D room is only built when the house is opened, and freed again when it is closed.
-  let houseScene = null, houseFloor = null, houseRing = null;
-  const home = { layout: [], items: [], sel: -1, drag: null, tab: 'trophies', dirty: false, busy: false };
+  let houseScene = null, houseFloor = null, houseRing = null, houseMe = null, houseDot = null;
+  const home = { layout: [], items: [], sel: -1, drag: null, tab: 'trophies', dirty: false, busy: false, to: null, keys: new Set(), step: 0, face: 0 };
   const ROOM = 4.6;
   function buildHouseScene() {
     houseScene = new THREE.Scene();
@@ -2683,7 +2763,11 @@
     houseRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.68, 40), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
     houseRing.rotation.x = -Math.PI / 2; houseRing.position.y = 0.03; houseRing.visible = false; houseScene.add(houseRing);
     // you, standing in your room
-    const me = buildExplorer(); me.position.set(-3.3, 0, 3.0); me.rotation.y = Math.PI - 0.6; me.userData.me = true; houseScene.add(me);
+    const me = buildExplorer(); me.position.set(-3.3, 0, 3.0); me.rotation.y = home.face = Math.PI - 0.6; me.userData.me = true; houseScene.add(me);
+    houseMe = me; home.to = null; home.step = 0;
+    // where you tapped to walk to
+    houseDot = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.24, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+    houseDot.rotation.x = -Math.PI / 2; houseDot.position.y = 0.03; houseDot.visible = false; houseScene.add(houseDot);
   }
   function makeThing(e) {
     const holder = new THREE.Group();
@@ -2703,6 +2787,9 @@
   }
   function openHouse(tab) {
     if (run) return;
+    if (houseOpen()) return;
+    if (!$('wardrobe').classList.contains('hidden')) $('wardrobe').classList.add('hidden');
+    $('inventory').classList.add('hidden'); $('progress').classList.add('hidden');
     if (!has3D || !renderer) { hudPop('Your house needs 3D, which this computer can\u2019t show.', 'bad'); return; }
     home.tab = tab || home.tab;
     home.layout = houseLayoutFromRecord(); home.sel = -1; home.dirty = false;
@@ -2718,10 +2805,15 @@
   }
   function closeHouse(force) {
     if (home.dirty && !force) { $('hErr').textContent = 'You have changes that are not saved. Press Save my room, or Close again to leave them.'; home.dirty = false; return; }
+    hideHouse();
+    showMap();
+  }
+  const houseOpen = () => !$('house').classList.contains('hidden');
+  function hideHouse() {
+    if (home.dirty) saveRoom(true);   // leaving the room another way (wardrobe, a top button): keep the changes
     $('house').classList.add('hidden');
     $('tags').classList.remove('hidden');
-    showMap();
-    if (houseScene) { disposeScene(houseScene); houseScene = null; home.items = []; }   // free the room until it is opened again
+    if (houseScene) { disposeScene(houseScene); houseScene = null; houseMe = houseDot = null; home.items = []; home.keys.clear(); }   // free the room until it is opened again
   }
   function select(i) {
     home.sel = i;
@@ -2792,7 +2884,54 @@
     let hit = -1, best = 1e9;
     home.items.forEach((o, i) => { const h = raycaster.intersectObject(o, true)[0]; if (h && h.distance < best) { best = h.distance; hit = i; } });
     select(hit);
-    if (hit >= 0) { const f = raycaster.intersectObject(houseFloor)[0]; const o = home.items[hit]; home.drag = { i: hit, dx: f ? o.position.x - f.point.x : 0, dz: f ? o.position.z - f.point.z : 0, moved: false }; }
+    const f = raycaster.intersectObject(houseFloor)[0];
+    if (hit >= 0) { const o = home.items[hit]; home.drag = { i: hit, dx: f ? o.position.x - f.point.x : 0, dz: f ? o.position.z - f.point.z : 0, moved: false, at: f && o.userData.flat ? f.point.clone() : null }; }
+    else if (f && houseMe) walkTo(f.point);   // tapped the floor: walk there
+  }
+  // walking around the room: tap the floor, or use the arrow keys / WASD
+  const WALK_KEYS = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0] };
+  addEventListener('keydown', e => {
+    if (!houseScene || activeScene !== houseScene || /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)) return;
+    const k = e.key.toLowerCase(); if (!WALK_KEYS[k]) return;
+    e.preventDefault(); home.keys.add(k); home.to = null; if (houseDot) houseDot.visible = false;
+  });
+  addEventListener('keyup', e => home.keys.delete(e.key.toLowerCase()));
+  addEventListener('blur', () => home.keys.clear());
+  function houseWalk(dt, time) {
+    const me = houseMe; if (!me) return;
+    let dx = 0, dz = 0;
+    home.keys.forEach(k => { dx += WALK_KEYS[k][0]; dz += WALK_KEYS[k][1]; });
+    if (!dx && !dz && home.to) {
+      dx = home.to.x - me.position.x; dz = home.to.z - me.position.z;
+      if (Math.hypot(dx, dz) < 0.12) { home.to = null; houseDot.visible = false; dx = dz = 0; }
+    }
+    const len = Math.hypot(dx, dz), body = me.userData.body, arms = me.userData.arms || [];
+    if (len > 0) {
+      const sp = Math.min(2.8 * dt, home.to && !home.keys.size ? len : 9), ux = dx / len, uz = dz / len;
+      const ox = me.position.x, oz = me.position.z;
+      me.position.x = Math.max(-ROOM - 0.1, Math.min(ROOM + 0.1, ox + ux * sp));
+      me.position.z = Math.max(-ROOM - 0.1, Math.min(ROOM + 0.1, oz + uz * sp));
+      // step around furniture and trophies instead of walking through them
+      home.items.forEach(o => {
+        if (o.userData.flat) return;
+        const rx = me.position.x - o.position.x, rz = me.position.z - o.position.z, d = Math.hypot(rx, rz), min = o.userData.r + 0.3;
+        if (d < min) { const k = d > 1e-4 ? min / d : 0; me.position.x = o.position.x + rx * k; me.position.z = o.position.z + (d > 1e-4 ? rz * k : min); }
+      });
+      if (home.to && Math.hypot(me.position.x - ox, me.position.z - oz) < sp * 0.2) { home.to = null; houseDot.visible = false; }   // blocked: stop there
+      // turn to face the way you walk (the character's front is -z)
+      const want = Math.atan2(-ux, -uz);
+      let diff = want - home.face; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      home.face += diff * Math.min(1, dt * 12); me.rotation.y = home.face;
+      home.step += dt * 11;
+      if (!reduce) { body.position.y = Math.abs(Math.sin(home.step)) * 0.09; body.rotation.z = Math.sin(home.step) * 0.06; }
+      arms.forEach(([a, sx]) => { a.rotation.x = reduce ? 0 : Math.sin(home.step) * 0.7 * sx; a.rotation.z = sx * 0.2; });
+      if (quality.shadows) renderer.shadowMap.needsUpdate = true;
+    } else if (body.position.y || body.rotation.z) {   // stand still again
+      body.position.y *= 0.7; body.rotation.z *= 0.7; if (body.position.y < 0.002) { body.position.y = 0; body.rotation.z = 0; }
+      arms.forEach(([a, sx]) => { a.rotation.x *= 0.7; });
+      if (quality.shadows) renderer.shadowMap.needsUpdate = true;
+    }
+    if (houseDot && houseDot.visible && !reduce) houseDot.scale.setScalar(1 + Math.sin(time * 6) * 0.12);
   }
   function houseMove(e) {
     if (!home.drag || activeScene !== houseScene) return;
@@ -2804,31 +2943,43 @@
     houseRing.position.x = o.position.x; houseRing.position.z = o.position.z;
     home.drag.moved = true; home.dirty = true;
   }
-  function houseUp() { if (home.drag && home.drag.moved && quality.shadows) renderer.shadowMap.needsUpdate = true; home.drag = null; }
+  function houseUp() {
+    const d = home.drag; home.drag = null;
+    if (d && d.moved && quality.shadows) renderer.shadowMap.needsUpdate = true;
+    if (d && !d.moved && d.at && houseMe) walkTo(d.at);   // tapped a rug: walk onto it
+  }
+  function walkTo(p) {
+    const W2 = ROOM + 0.1;
+    home.to = new THREE.Vector3(Math.max(-W2, Math.min(W2, p.x)), 0, Math.max(-W2, Math.min(W2, p.z)));
+    houseDot.position.x = home.to.x; houseDot.position.z = home.to.z; houseDot.visible = true;
+  }
   function houseFrame(dt, time) {   // called from the main loop
     const W = stageSize.w, H = stageSize.h, box = document.querySelector('.hpanel');
     const r = box ? box.getBoundingClientRect() : { width: 0, height: 0 };
     const wide = sidePanel(W, H);
     camera.setViewOffset(W, H, wide ? Math.min(r.width + 28, W * 0.6) / 2 : 0, wide ? 0 : (H - Math.max(H * 0.3, H - r.height)) / 2, W, H);
-    camera.position.set(0, 8.6, 9.4); camera.lookAt(0, 0.3, -0.4);
+    const far = wide ? 1 : Math.min(2.2, Math.max(1, 0.95 / camera.aspect));
+    camera.position.set(0, 8.6 * far, 9.4 * far); camera.lookAt(0, 0.3, -0.4);
     if (houseRing.visible && !reduce) houseRing.material.opacity = 0.6 + Math.sin(time * 5) * 0.3;
+    houseWalk(dt, time);
   }
   $('hTurn').addEventListener('click', () => { const o = home.items[home.sel]; if (!o) return; const e = home.layout[home.sel]; e.r = +(((e.r + Math.PI / 4) % (Math.PI * 2))).toFixed(2); o.rotation.y = e.r; home.dirty = true; if (quality.shadows) renderer.shadowMap.needsUpdate = true; sfx('pop'); });
   $('hRemove').addEventListener('click', () => { const i = home.sel; if (i < 0) return; dropObj(home.items[i]); home.items.splice(i, 1); home.layout.splice(i, 1); home.dirty = true; select(-1); drawHouse(); if (quality.shadows) renderer.shadowMap.needsUpdate = true; });
   document.querySelectorAll('.htabs button').forEach(b => b.addEventListener('click', () => { home.tab = b.dataset.tab; drawHouse(); }));
   $('hClose').addEventListener('click', () => closeHouse(false));
-  $('hSave').addEventListener('click', async () => {
+  async function saveRoom(quiet) {
     if (home.busy) return;
     const r = rec(), layout = HOUSE.cleanLayout(home.layout, r.trophies || [], r.owned || []);
     home.busy = true; $('hSave').disabled = true; $('hErr').textContent = '';
+    r.house = layout; home.dirty = false;
     try {
       if (B.mode === 'supabase') await B.saveHouse(layout);
-      r.house = layout; home.dirty = false;
-      hudPop('Room saved!', 'good'); sfx('win');
-      emit(houseScene, 'confetti', new THREE.Vector3(0, 3, 0), 0.6);
-    } catch (e) { $('hErr').textContent = e.message; }
+      hudPop('Room saved!', 'good');
+      if (!quiet) { sfx('win'); if (houseScene) emit(houseScene, 'confetti', new THREE.Vector3(0, 3, 0), 0.6); }
+    } catch (e) { if (quiet) hudPop('Your room could not be saved: ' + e.message, 'bad'); else { $('hErr').textContent = e.message; home.dirty = true; } }
     home.busy = false; $('hSave').disabled = false;
-  });
+  }
+  $('hSave').addEventListener('click', () => saveRoom(false));
   $('houseBtn').addEventListener('click', () => openHouse());
   // full screen button (hidden where the browser can't do it)
   (function () {
