@@ -720,3 +720,17 @@ html.inrun .dock{display:none}
 }
 @media(prefers-reduced-motion:no-preference){#sys .rb:hover svg{animation:floatBob .9s ease-in-out infinite}}
 @keyframes floatBob{50%{transform:translateY(-1.5px) rotate(-4deg)}}
+
+/* ---- island list: fills the height below the top bar, rows share it evenly, and everything scales with the screen ---- */
+@media(min-width:901px) and (min-height:501px){
+  #journey{top:80px;bottom:16px;max-height:none;width:clamp(290px,19vw,380px)}
+  #journey header{padding:clamp(10px,1.4vh,16px) 18px clamp(8px,1.2vh,14px)}
+  #journey h2{font-size:clamp(24px,2.9vh,34px)}
+  #journey header p{font-size:clamp(12.5px,1.35vh,15px)}
+  #jlist{flex:1;min-height:0;display:grid;grid-auto-rows:minmax(min-content,1fr);gap:clamp(6px,1vh,12px);padding:clamp(8px,1.2vh,14px) 12px}   /* equal rows that fill the height; on short screens the list scrolls */
+  #jlist .row{margin:0;min-height:clamp(52px,7vh,64px);padding:clamp(6px,1vh,12px) clamp(10px,0.8vw,16px);gap:clamp(8px,0.7vw,14px)}
+  #jlist .dot{width:clamp(34px,4.4vh,50px);height:clamp(34px,4.4vh,50px);font-size:clamp(16px,2vh,22px)}
+  #jlist .row strong{font-size:clamp(15px,1.85vh,20px)}
+  #jlist .row small{font-size:clamp(12.5px,1.4vh,15.5px);margin-top:2px}
+  #jlist .row .stars{font-size:clamp(13px,1.6vh,18px)}
+}

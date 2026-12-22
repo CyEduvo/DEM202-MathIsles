@@ -130,15 +130,23 @@ window.Backend = (() => {
     if (error) throw error;
     return data;
   }
+  // Everything about the signed-in student, asked for all at once (one round trip, not seven one after another):
+  // the profile's id is the user's id, so nothing has to wait for the profile first.
   async function myRecord() {
-    const p = await myProfile(); if (!p) return null;
-    const runs = await all(() => sb.from('runs').select('*').eq('user_id', p.id).order('id'));
-    const ans = await all(() => sb.from('answers').select('*').eq('user_id', p.id).order('id'));
-    let state = null, trophies = [], house = null;
-    try { const res = await sb.from('student_state').select('coins,owned,unlocked').eq('user_id', p.id).maybeSingle(); state = res.data; } catch (e) { /* not set up yet */ }
-    try { const res = await sb.from('trophies').select('id,earned_at').eq('user_id', p.id); trophies = res.data || []; } catch (e) { /* not set up yet */ }
-    try { const res = await sb.from('houses').select('layout').eq('user_id', p.id).maybeSingle(); house = res.data; } catch (e) { /* not set up yet */ }
-    return buildRecord(p, runs, ans, state, trophies, house);
+    const s = await session(); if (!s) return null;
+    const uid = s.user.id;
+    const opt = q => Promise.resolve(q).then(res => res.data, () => null);   // tables an older setup.sql doesn't have yet
+    const [prof, runs, ans, state, trophies, house] = await Promise.all([
+      sb.from('profiles').select('*').eq('id', uid).maybeSingle(),
+      all(() => sb.from('runs').select('*').eq('user_id', uid).order('id')),
+      all(() => sb.from('answers').select('kind,topic,correct,bonus').eq('user_id', uid).order('id')),   // only what the record uses
+      opt(sb.from('student_state').select('coins,owned,unlocked').eq('user_id', uid).maybeSingle()),
+      opt(sb.from('trophies').select('id,earned_at').eq('user_id', uid)),
+      opt(sb.from('houses').select('layout').eq('user_id', uid).maybeSingle())
+    ]);
+    if (prof.error) throw prof.error;
+    if (!prof.data) return null;
+    return buildRecord(prof.data, runs, ans, state, trophies || [], house);
   }
   // Students type their student ID; lecturers can type their email to play the game too.
   async function studentSignIn(id, password) {
@@ -151,7 +159,7 @@ window.Backend = (() => {
       if (!again.error) error = null;
     }
     if (error) throw new Error(nice(error));
-    return myProfile();
+    return true;   // the game loads the record next (myRecord), so the profile isn't fetched twice
   }
   // Is "Confirm email" switched on in Supabase? If it is, every new student account would try to
   // send an email to a made-up address, so we stop before asking Supabase to make the account.

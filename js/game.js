@@ -29,8 +29,16 @@
       catch (er) { $('login').classList.remove('hidden'); showForm('signinForm'); $('loginErr').textContent = er.message; return; }
     }
     if (!r) { $('login').classList.remove('hidden'); showForm('joinForm'); $('loginErr').textContent = 'One more step: join your class with the class code.'; return; }
+    if (B.mode === 'supabase') keepRecord(r);
+    if (sid && sid === r.sid) { me = r; refreshAll(); refreshPortrait(); return; }   // the map already shows the copy from earlier in this tab: just bring it up to date
     enterGame(r);
   }
+  // the last record, kept for this tab only (like the sign-in), so a reload shows the map, bar and island list at once
+  const REC_KEY = 'mi-record';
+  function keepRecord(r) { try { sessionStorage.setItem(REC_KEY, JSON.stringify(r)); } catch (e) { /* storage full or blocked */ } }
+  function keptRecord() { try { return JSON.parse(sessionStorage.getItem(REC_KEY) || 'null'); } catch (e) { return null; } }
+  function forgetRecord() { try { sessionStorage.removeItem(REC_KEY); } catch (e) { /* ignore */ } }
+  addEventListener('pagehide', () => { if (me && sid && B.mode === 'supabase') keepRecord(me); });   // coins and stars won this visit are in the copy next time
   function enterGame(r) {
     me = r; sid = r.sid;
     ['signinPw', 'upPw', 'upPw2'].forEach(id => { $(id).value = ''; });
@@ -82,6 +90,7 @@
 
   async function logOut() {
     endRun(true);
+    forgetRecord();
     try { await B.signOut(); } catch (e) { /* signed out locally anyway */ }
     sid = null; me = null; pending = null;
     $('bar').classList.add('hidden'); $('journey').classList.add('hidden'); $('tags').innerHTML = '';
@@ -2786,6 +2795,12 @@
     // you, standing in your room
     const me = buildExplorer(); me.position.set(-3.3, 0, 3.0); me.rotation.y = home.face = Math.PI - 0.6; me.userData.me = true; houseScene.add(me);
     houseMe = me; home.to = null; home.step = 0;
+    { // how far from the walls the character must stay: the wall's inner face (skirting board) less half the character's width, whichever way it faces
+      me.rotation.y = 0; me.updateMatrixWorld(true);
+      const sz = new THREE.Box3().setFromObject(me).getSize(new THREE.Vector3());
+      me.rotation.y = home.face;
+      home.lim = 4.92 - Math.max(sz.x, sz.z) / 2 - 0.04;
+    }
     // where you tapped to walk to
     houseDot = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.24, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
     houseDot.rotation.x = -Math.PI / 2; houseDot.position.y = 0.03; houseDot.visible = false; houseScene.add(houseDot);
@@ -2930,14 +2945,16 @@
     if (len > 0) {
       const sp = Math.min(2.8 * dt, home.to && !home.keys.size ? len : 9), ux = dx / len, uz = dz / len;
       const ox = me.position.x, oz = me.position.z;
-      me.position.x = Math.max(-ROOM - 0.1, Math.min(ROOM + 0.1, ox + ux * sp));
-      me.position.z = Math.max(-ROOM - 0.1, Math.min(ROOM + 0.1, oz + uz * sp));
+      const L = home.lim || 4.3;   // never into the walls
+      me.position.x = Math.max(-L, Math.min(L, ox + ux * sp));
+      me.position.z = Math.max(-L, Math.min(L, oz + uz * sp));
       // step around furniture and trophies instead of walking through them
       home.items.forEach(o => {
         if (o.userData.flat) return;
         const rx = me.position.x - o.position.x, rz = me.position.z - o.position.z, d = Math.hypot(rx, rz), min = o.userData.r + 0.3;
         if (d < min) { const k = d > 1e-4 ? min / d : 0; me.position.x = o.position.x + rx * k; me.position.z = o.position.z + (d > 1e-4 ? rz * k : min); }
       });
+      me.position.x = Math.max(-L, Math.min(L, me.position.x)); me.position.z = Math.max(-L, Math.min(L, me.position.z));   // stepping round something never pushes you into a wall
       if (home.to && Math.hypot(me.position.x - ox, me.position.z - oz) < sp * 0.2) { home.to = null; houseDot.visible = false; }   // blocked: stop there
       // turn to face the way you walk (the character's front is -z)
       const want = Math.atan2(-ux, -uz);
@@ -2970,7 +2987,7 @@
     if (d && !d.moved && d.at && houseMe) walkTo(d.at);   // tapped a rug: walk onto it
   }
   function walkTo(p) {
-    const W2 = ROOM + 0.1;
+    const W2 = home.lim || 4.3;
     home.to = new THREE.Vector3(Math.max(-W2, Math.min(W2, p.x)), 0, Math.max(-W2, Math.min(W2, p.z)));
     houseDot.position.x = home.to.x; houseDot.position.z = home.to.z; houseDot.visible = true;
   }
@@ -3037,10 +3054,12 @@
     if (B.hasStoredSession()) {
       // already signed in in this tab: no sign-in screen at all, the map shows while the record loads
       $('login').classList.add('hidden');
+      const kept = keptRecord();
+      if (kept && kept.sid) enterGame(kept);   // show the last copy straight away; the fresh one replaces it in a moment
       B.session()
         .then(s => { if (!s) throw new Error('signed out'); return afterSignIn(); })
         .then(welcomeBack)
-        .catch(() => { $('login').classList.remove('hidden'); showForm('signinForm'); });
+        .catch(() => { if (sid) logOut(); else { $('login').classList.remove('hidden'); showForm('signinForm'); } });
     } else showForm('signinForm');
   }
 }
