@@ -947,7 +947,7 @@
     if (perf.time < 2) return;
     const fps = perf.frames / perf.time;
     perf.fps = fps; perf.frames = 0; perf.time = 0;
-    if (fpsBox) fpsBox.textContent = `${Math.round(fps)} fps · ${quality.name} · ${renderer.info.render.calls} draws`;
+    if (fpsBox) fpsBox.textContent = `${Math.round(fps)} fps · ${quality.name} · ${renderer.info.render.calls} draws · ${renderer.info.render.triangles} tris`;
     if (!qAuto) return;
     if (fps < 42) { perf.fastRuns = 0; if (++perf.slowRuns >= 2 && qLevel < 2) { perf.slowRuns = 0; setQuality(qLevel + 1); } }
     else if (fps > 58) { perf.slowRuns = 0; if (++perf.fastRuns >= 6 && qLevel > 0 && perf.ups < 2) { perf.fastRuns = 0; perf.ups++; setQuality(qLevel - 1); } }
@@ -1073,6 +1073,8 @@
     stageSize.w = w; stageSize.h = h;
   }
   const stageSize = { w: 1, h: 1 };
+  let panelW = 0;   // width of the island list beside the map (0 when hidden)
+  if (window.ResizeObserver && $('journey')) new ResizeObserver(es => { panelW = Math.round(es[0].contentRect.width) ? $('journey').offsetWidth : 0; }).observe($('journey'));
   let hoverDirty = false, frameNo = 0;
   const _want = has3D ? new THREE.Vector3() : null, _want2 = has3D ? new THREE.Vector3() : null;
   function setPointer(e) {
@@ -1134,7 +1136,7 @@
     if (activeScene === mapScene) {
       if (!reduce) mapAngle += dt * 0.04;
       // the islands sit in the middle of the open sea: beside the island list and below the top bar
-      const W = stageSize.w, H = stageSize.h, jl = $('journey'), side = jl && !jl.classList.contains('hidden') && jl.offsetWidth ? jl.offsetWidth + 28 : 0;
+      const W = stageSize.w, H = stageSize.h, side = panelW ? panelW + 28 : 0;   // the panel's width is measured only when it changes, never each frame
       const barH = W > 640 && H > 500 ? 66 : 0;
       if (side || barH) camera.setViewOffset(W, H, side / 2, -barH / 2, W, H); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
       const aspect = Math.max(0.3, (W - side) / Math.max(1, H - barH));
@@ -2315,7 +2317,10 @@
   document.querySelectorAll('#wardrobe .wtabs button').forEach(b => b.addEventListener('click', () => { ward.tab = b.dataset.tab; drawWardrobe(); }));
   $('wGender').addEventListener('change', () => {
     ward.gender = $('wGender').value || null;
-    if (ward.first && ward.draft.species === 'human') { ward.draft.hair = AVATAR.defaults(ward.gender).hair; wardRefreshModel(); drawWardrobe(); }
+    // the explorer takes that gender's look: hair, eyes, face shape and bottoms (they can still change each one after)
+    const d = AVATAR.defaults(ward.gender);
+    for (const k of ['hair', 'eyes', 'face', 'bottom']) ward.draft[k] = d[k];
+    wardRefreshModel(); drawWardrobe(); sfx('pop');
   });
   $('wRandom').addEventListener('click', () => {   // "Surprise me": any mix of things this student may wear
     const r = rec(), state = { owned: r.owned || [], unlocked: r.unlocked || [] };

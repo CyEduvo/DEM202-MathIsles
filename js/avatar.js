@@ -173,7 +173,7 @@
     let head = { y: 1.5, z: 0, r: 0.42, sx: 1, sy: 1, sz: 1, flat: false };
     const SHAPE = { round: [1, 1, 1, 0, 0], oval: [0.93, 1.08, 0.96, 0, 0.08], wide: [1.1, 0.95, 1, 0, 0], square: [1, 0.98, 1, 0.72, 0], heart: [1.05, 1.03, 1, 0, 0.32], long: [0.9, 1.15, 0.95, 0, 0.12] };
     function headGeo(r, shape) {
-      const s = SHAPE[shape] || SHAPE.round, geo = new THREE.SphereGeometry(r, 30, 22), p = geo.attributes.position, v = new THREE.Vector3();
+      const s = SHAPE[shape] || SHAPE.round, geo = new THREE.SphereGeometry(r, 26, 18), p = geo.attributes.position, v = new THREE.Vector3();
       for (let i = 0; i < p.count; i++) {
         v.fromBufferAttribute(p, i).divideScalar(r);
         if (s[3]) { v.x = Math.sign(v.x) * Math.pow(Math.abs(v.x), s[3]); v.y = Math.sign(v.y) * Math.pow(Math.abs(v.y), s[3] + 0.1); v.z = Math.sign(v.z) * Math.pow(Math.abs(v.z), s[3]); v.multiplyScalar(0.94); }
@@ -199,9 +199,10 @@
     // so that most of them fall in the rounded edges, which keeps the curves smooth with few triangles.
     function rbox(w, h, d, r) {
       r = Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3);
-      const geo = new THREE.BoxGeometry(w, h, d, 6, 6, 6), p = geo.attributes.position, n = geo.attributes.normal;
+      const geo = new THREE.BoxGeometry(w, h, d, 3, 3, 3),   // 3 steps a side: flat faces, and each rounded edge in two smooth-shaded steps (108 triangles)
+         p = geo.attributes.position, n = geo.attributes.normal;
       const half = [w / 2, h / 2, d / 2], inner = half.map(s => s - r);
-      const grid = (val, ax) => { const H = half[ax], I = inner[ax], k = Math.round((val + H) / (2 * H) * 6); return [-H, -I - r * 0.5, -I, 0, I, I + r * 0.5, H][k]; };
+      const grid = (val, ax) => { const H = half[ax], I = inner[ax], k = Math.round((val + H) / (2 * H) * 3); return [-H, -I, I, H][k]; };
       const v = new THREE.Vector3(), c = new THREE.Vector3();
       for (let i = 0; i < p.count; i++) {
         v.set(grid(p.getX(i), 0), grid(p.getY(i), 1), grid(p.getZ(i), 2));
@@ -235,7 +236,7 @@
           continue;
         }
         const squash = style === 'sleepy' ? 0.5 : style === 'cool' ? 0.78 : 1;
-        const e = add(p, new THREE.SphereGeometry(0.058 * S, 20, 14), dark, 0, 0, -0.004); e.scale.set(0.82, 1.2 * squash, 0.32);
+        const e = add(p, new THREE.SphereGeometry(0.058 * S, 14, 10), dark, 0, 0, -0.004); e.scale.set(0.82, 1.2 * squash, 0.32);
         const ir = add(p, new THREE.SphereGeometry(0.036 * S, 16, 10), iris, 0, -0.024 * S * squash, -0.016); ir.scale.set(0.85, 0.55 * squash, 0.25);
         // two shines make the eyes look alive and friendly
         add(p, new THREE.SphereGeometry(0.018 * S, 10, 8), shine, 0.016 * S, 0.026 * S * squash, -0.026).scale.set(1, 1, 0.4);
@@ -307,7 +308,7 @@
         }
       };
       const fringe = (side = 1, low = 1) => {   // a smooth fringe: a thin layer of the hair cap that comes lower on the forehead, swept to one side
-        const g2 = new THREE.SphereGeometry(R * 1.075, 28, 10, Math.PI * 1.5 - 1.0, 2.0, 0.25, 1.06 * low);
+        const g2 = new THREE.SphereGeometry(R * 1.075, 20, 8, Math.PI * 1.5 - 1.0, 2.0, 0.25, 1.06 * low);
         g2.rotateZ(side * 0.16);
         const f = add(body, g2, M(hairC, { roughness: 0.75, side: THREE.DoubleSide }), 0, Y + 0.01, 0.01);
         f.scale.set(head.sx * (a.face === 'square' ? 1.045 : 1), head.sy, head.sz * (a.face === 'square' ? 1.045 : 1));

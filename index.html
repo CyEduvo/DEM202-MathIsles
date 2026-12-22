@@ -6,7 +6,7 @@
 <script>
 /* Is this page an old copy? Compare with version.json (never cached) and, if a newer version is out,
    open the page again once at a fresh address, so old and new files are never mixed. */
-window.BUILD = '20261222-0239';
+window.BUILD = '20261222-0309';
 (function () {
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -24,8 +24,12 @@ window.BUILD = '20261222-0239';
 <title>Maths Isles</title>
 <meta name="claude:search" content="A 3D Hawaiian island-hopping maths game for a diploma maths course, with beach music. Students sign in with their student ID, jump across lava-rock stones by picking the right answer as questions go from easy to hard, get hints from a hornbill guide, and meet a cartoon crocodile when they are wrong. Each student has a progress page with a radar chart. A beach quiz game, seaside maths adventure and revision tool.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preload" as="script" href="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261222-0239">
+<link rel="stylesheet" href="css/style.css?v=20261222-0309">
 </head>
 <body>
 <div id="stage"></div>
@@ -299,7 +303,7 @@ window.BUILD = '20261222-0239';
     <p class="muted hidden" id="wNo3D">The 3D preview can't run on this computer, but your choices still save.</p>
     <div class="wgender"><label for="wGender">I am</label>
       <select id="wGender"><option value="">Choose…</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option><option value="unsaid">Prefer not to say</option></select>
-      <small>Only used for your character's starting look.</small></div>
+      <small>Changes the hair, eyes, face and bottoms. You can still change each one after.</small></div>
     <div class="wtabs" role="tablist">
       <button type="button" role="tab" data-tab="char">Characters</button><button type="button" role="tab" data-tab="face">Face</button><button type="button" role="tab" data-tab="hair">Hair</button><button type="button" role="tab" data-tab="clothes">Clothes</button><button type="button" role="tab" data-tab="extras">Extras</button><button type="button" role="tab" data-tab="shop">Shop</button>
     </div>
@@ -318,15 +322,15 @@ window.BUILD = '20261222-0239';
   </div>
 </section>
 
-<script src="config.js?v=20261222-0239"></script>
-<script src="js/questions.js?v=20261222-0239"></script>
-<script src="js/house.js?v=20261222-0239"></script>
-<script src="js/avatar.js?v=20261222-0239"></script>
+<script src="config.js?v=20261222-0309"></script>
+<script src="js/questions.js?v=20261222-0309"></script>
+<script src="js/house.js?v=20261222-0309"></script>
+<script src="js/avatar.js?v=20261222-0309"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="js/backend.js?v=20261222-0239"></script>
-<script src="js/music.js?v=20261222-0239"></script>
-<script src="js/progress.js?v=20261222-0239"></script>
+<script src="js/backend.js?v=20261222-0309"></script>
+<script src="js/music.js?v=20261222-0309"></script>
+<script src="js/progress.js?v=20261222-0309"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/game.js?v=20261222-0239"></script>
+<script src="js/game.js?v=20261222-0309"></script>
 </body>
 </html>
