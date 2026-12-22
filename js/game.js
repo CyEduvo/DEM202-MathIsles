@@ -90,16 +90,24 @@
     $('signinId').value = '';
     showForm(B.mode === 'preview' ? 'previewBox' : 'signinForm');
   }
-  // Log out takes two taps (the first one asks "Log out?"), so a stray click can't end a game
+  // Log out asks first in a small popup, so a stray click can't end a game
   (function () {
-    const b = $('logoutBtn'); let armed = 0;
-    const disarm = () => { clearTimeout(armed); armed = 0; b.classList.remove('armed'); };
-    b.addEventListener('click', e => {
+    const box = $('logoutAsk'), btn = $('logoutBtn');
+    const close = () => { box.classList.add('hidden'); btn.focus(); };
+    btn.addEventListener('click', e => {
       e.preventDefault();
-      if (armed) { disarm(); logOut(); return; }
-      b.classList.add('armed'); armed = setTimeout(disarm, 3500);
+      $('logoutMsg').textContent = run && run.state !== 'done'
+        ? "Your game on this island isn't finished, so it won't be saved. Your stars, coins and things from before are safe."
+        : 'Your stars, coins and things are saved. You can sign back in any time.';
+      box.classList.remove('hidden'); sfx('pop'); $('logoutNo').focus();
     });
-    document.addEventListener('click', e => { if (armed && !b.contains(e.target)) disarm(); });
+    $('logoutNo').addEventListener('click', close);
+    $('logoutYes').addEventListener('click', () => { box.classList.add('hidden'); logOut(); });
+    box.addEventListener('click', e => { if (e.target === box) close(); });   // tap outside the card to stay
+    box.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); }
+      if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === $('logoutNo') ? $('logoutYes') : $('logoutNo')).focus(); }   // keep focus in the popup
+    });
   })();
 
   // ---------------- music (the on/off choice lasts for this visit only) ----------------
@@ -1896,7 +1904,7 @@
 
   // keyboard: 1/2/3 or A/B/C to answer, H for a hint, Enter for next
   addEventListener('keydown', e => {
-    if (!run || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (!run || !$('logoutAsk').classList.contains('hidden') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (run.state === 'bonus') {
       const k = { '1': 0, '2': 1, '3': 2, a: 0, b: 1, c: 2 }[e.key.toLowerCase()];
       const q = run.bonus[run.bonus.length - 1];

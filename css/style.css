@@ -456,10 +456,17 @@ button.buy:disabled{opacity:.5;box-shadow:none;cursor:default}
 .rb.off{background:radial-gradient(circle at 35% 28%,#c3cfd2,#8b9da2 55%,#66787d);box-shadow:0 4px 0 #4b5a5e,0 8px 16px rgba(5,40,52,.3)}
 .rb .badge{position:absolute;right:-5px;bottom:-5px;min-width:21px;height:21px;padding:0 4px;border-radius:11px;background:#ffd23f;color:#5b3416;font:800 11px/17px Nunito,sans-serif;text-align:center;border:2px solid #fff8e8;box-shadow:0 2px 0 #b77b00}
 .rb.exit{background:radial-gradient(circle at 35% 28%,#ffa98f,#ff6b4a 55%,#d9472b);box-shadow:0 4px 0 #a8361f,0 8px 16px rgba(5,40,52,.35)}
-.rb.exit .ask{display:none}
-.rb.exit.armed{width:auto;padding:0 16px 0 12px;border-radius:999px;grid-auto-flow:column;gap:6px;animation:armPop .18s ease-out}
-.rb.exit.armed .ask{display:inline;font:800 15px Nunito,sans-serif;white-space:nowrap}
-@keyframes armPop{from{transform:scale(.9)}}
+/* log out asks first, in a small popup */
+#logoutAsk{z-index:40;padding:16px}
+.askcard{width:min(380px,100%);text-align:center;padding:26px 24px 22px;border-top:8px solid var(--coral);animation:bannerIn .35s cubic-bezier(.2,1.5,.4,1) both}
+.askcard h2{font-size:32px;color:var(--deep);margin:6px 0 4px}
+.askcard p{margin:0;color:var(--muted);font-weight:700}
+.askcard .btns{justify-content:center}
+.askcard .btns button{flex:1;min-height:48px}
+.askic{width:64px;height:64px;margin:0 auto;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 28%,#ffa98f,#ff6b4a 55%,#d9472b);box-shadow:0 4px 0 #a8361f}
+.askic svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.next.danger{background:var(--coral);box-shadow:0 5px 0 #c9462c}
+@media(prefers-reduced-motion:reduce){.askcard{animation:none}}
 body:has(#login:not(.hidden)) #logoutBtn{display:none}
 #bar{padding-right:250px}
 @media(max-width:640px){
