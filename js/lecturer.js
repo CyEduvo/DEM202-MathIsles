@@ -128,7 +128,7 @@
       <tr><td data-l="Account">${esc(a.student_id && /@students\./.test(a.email || '') ? a.student_id : a.email)}</td>
       <td data-l="Name">${esc(a.name || '')}</td>
       <td data-l="Roles">${a.roles.length ? a.roles.map(r => `<span class="rolechip ${r}">${ROLE_NAMES[r] || esc(r)}</span>`).join(' ') : '<span class="muted">none</span>'}</td>
-      <td data-l="">${btn(a, 'lecturer')} ${btn(a, 'superadmin')}${isStaff(a) ? '' : ` <button type="button" class="ghost rbtn abtn" data-u="${esc(a.user_id)}" data-act="edit">Edit</button> <button type="button" class="ghost rbtn abtn del" data-u="${esc(a.user_id)}" data-act="del">Delete account</button>`}</td></tr>
+      <td data-l=""><div class="acts">${btn(a, 'lecturer')}${btn(a, 'superadmin')}${isStaff(a) ? '' : `<button type="button" class="ghost rbtn abtn" data-u="${esc(a.user_id)}" data-act="edit">Edit</button><button type="button" class="ghost rbtn abtn del" data-u="${esc(a.user_id)}" data-act="del">Delete account</button>`}</div></td></tr>
       ${roles.edit === a.user_id ? editRow(a) : ''}`).join('')}</tbody></table>`;
     $('rolesMsg').textContent = `${all.length} account${all.length === 1 ? '' : 's'}` + (hit.length > shown.length ? ` · showing ${shown.length} of ${hit.length}: search to find others` : '') + (roles.note ? ` · ${roles.note}` : '');
   }
@@ -136,12 +136,12 @@
   function editRow(a) {
     return `<tr class="editrow"><td colspan="4"><form class="acctedit" data-u="${esc(a.user_id)}">
       <p class="muted">${a.student_id ? '' : 'This account never finished joining the class. Type the student\'s real name and student ID, and a new password, then tell them to sign in with that ID. '}A student ID change also changes what they sign in with. Leave the password empty to keep it.</p>
-      <div class="row2">
+      <div class="fields">
         <label>Name <input name="name" maxlength="60" value="${esc(a.name || '')}" required></label>
         <label>Student ID <input name="sid" maxlength="20" value="${esc(a.student_id || '')}" required></label>
         <label>New password <input name="pw" type="text" maxlength="72" autocomplete="off" placeholder="at least 8 characters"></label>
       </div>
-      <div class="row2"><button class="next rbtn" type="submit">Save</button><button class="ghost rbtn" type="button" data-act="cancel">Cancel</button></div>
+      <div class="btns"><button class="next rbtn" type="submit">Save</button><button class="ghost rbtn" type="button" data-act="cancel">Cancel</button></div>
     </form></td></tr>`;
   }
   $('rolesList').addEventListener('submit', async e => {
