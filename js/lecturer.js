@@ -53,7 +53,8 @@
   $('nlOut').addEventListener('click', async () => { await B.signOut(); gate('lsignin'); });
 
   // ---------------- dashboard ----------------
-  let dash = { rows: [], sel: '', search: '', sort: 'stars' };
+  let dash = { rows: [], sel: '', search: '', sort: 'stars', cls: '' };
+  let classes = [];   // [{ id, name, join_code }]
   async function openDashboard() {
     $('gate').classList.add('hidden');
     $('dashboard').classList.remove('hidden');
@@ -68,10 +69,81 @@
       if (on) $('dashNote').textContent += ' · Students cannot sign up yet: turn off "Confirm email" in Supabase (Authentication → Sign In / Providers → Email).';
     });
     B.isSuperadmin().then(on => { $('rolesPanel').classList.toggle('hidden', !on); if (on && roles.list) drawRoles(); });
-    B.getJoinCode().then(c => { $('codeNow').textContent = c || '(none)'; }).catch(e => { $('codeNow').textContent = '?'; $('codeMsg').textContent = e.message; });
+    loadClasses();
   }
+  // ---------------- classes and the class filter ----------------
+  const clsName = id => { const c = classes.find(x => String(x.id) === String(id)); return c ? c.name : 'No class'; };
+  const shownRows = () => dash.cls === '' ? dash.rows : dash.rows.filter(r => (dash.cls === 'none' ? r.classId == null : String(r.classId) === dash.cls));
+  async function loadClasses() {
+    try { classes = await B.listClasses(); $('classMsg').textContent = ''; }
+    catch (e) { classes = []; $('classMsg').textContent = e.message; }
+    drawClasses(); drawFilter(); draw();
+  }
+  function drawFilter() {
+    const n = id => dash.rows.filter(r => String(r.classId) === String(id)).length;
+    const none = dash.rows.filter(r => r.classId == null).length;
+    if (dash.cls && dash.cls !== 'none' && !classes.some(c => String(c.id) === dash.cls)) dash.cls = '';
+    $('classFilter').innerHTML = `<option value="">All classes (${dash.rows.length})</option>` +
+      classes.map(c => `<option value="${esc(c.id)}">${esc(c.name)} (${n(c.id)})</option>`).join('') +
+      (none ? `<option value="none">No class (${none})</option>` : '');
+    $('classFilter').value = dash.cls;
+    $('moveClass').innerHTML = classes.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  }
+  let classEdit = '';
+  function drawClasses() {
+    const count = id => dash.rows.filter(r => String(r.classId) === String(id)).length;
+    if (!classes.length) { $('classList').innerHTML = ''; return; }
+    $('classList').innerHTML = `<table class="stack"><thead><tr><th>Class</th><th>Class code</th><th>Students</th><th></th></tr></thead><tbody>${classes.map(c => String(c.id) === classEdit ? `
+      <tr><td data-l="Class"><input id="ceName" maxlength="40" value="${esc(c.name)}" aria-label="Class name"></td>
+      <td data-l="Class code"><input id="ceCode" maxlength="40" value="${esc(c.join_code)}" aria-label="Class code"></td>
+      <td data-l="Students">${count(c.id)}</td>
+      <td data-l=""><div class="racts"><button type="button" class="next rbtn" data-c="${esc(c.id)}" data-act="csave">Save</button><button type="button" class="ghost rbtn" data-act="ccancel">Cancel</button></div></td></tr>` : `
+      <tr><td data-l="Class">${esc(c.name)}</td><td data-l="Class code"><span class="code">${esc(c.join_code)}</span></td><td data-l="Students">${count(c.id)}</td>
+      <td data-l=""><div class="racts"><button type="button" class="ghost rbtn" data-c="${esc(c.id)}" data-act="cedit">Rename or change code</button>${classes.length > 1 ? `<button type="button" class="ghost rbtn del" data-c="${esc(c.id)}" data-act="cdel">Delete</button>` : ''}</div></td></tr>`).join('')}</tbody></table>`;
+  }
+  $('classList').addEventListener('click', async e => {
+    const b = e.target.closest('.rbtn'); if (!b) return;
+    const act = b.dataset.act, id = b.dataset.c;
+    if (act === 'cedit') { classEdit = id; drawClasses(); const i = $('ceCode'); if (i) i.focus(); return; }
+    if (act === 'ccancel') { classEdit = ''; drawClasses(); return; }
+    if (act === 'csave') {
+      const name = $('ceName').value.trim(), code = $('ceCode').value.trim();
+      if (!name) { $('classMsg').textContent = 'Give the class a name.'; return; }
+      if (code.length < 4) { $('classMsg').textContent = 'A class code needs at least 4 characters.'; return; }
+      b.disabled = true;
+      try { await B.saveClass(Number(id), name, code); classEdit = ''; await loadClasses(); $('classMsg').textContent = `Saved. Students joining ${name} now type ${code}.`; }
+      catch (er) { $('classMsg').textContent = er.message; b.disabled = false; }
+      return;
+    }
+    if (act === 'cdel') {
+      if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Click again to delete'; setTimeout(() => { if (b.isConnected && b.dataset.armed === '1') drawClasses(); }, 4000); return; }
+      b.disabled = true;
+      try { await B.deleteClass(Number(id)); if (dash.cls === id) dash.cls = ''; await loadClasses(); $('classMsg').textContent = 'Class deleted.'; }
+      catch (er) { $('classMsg').textContent = er.message; b.disabled = false; }
+    }
+  });
+  $('classAdd').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = $('classAddName').value.trim(), code = $('classAddCode').value.trim();
+    if (!name) { $('classMsg').textContent = 'Give the new class a name.'; return; }
+    if (code.length < 4) { $('classMsg').textContent = 'A class code needs at least 4 characters.'; return; }
+    try { await B.saveClass(null, name, code); $('classAddName').value = ''; $('classAddCode').value = ''; await loadClasses(); $('classMsg').textContent = `Added ${name}. Its students type ${code} when they create their account.`; }
+    catch (er) { $('classMsg').textContent = er.message; }
+  });
+  $('classFilter').addEventListener('change', e => { dash.cls = e.target.value; dash.sel = ''; draw(); });
+  $('moveBtn').addEventListener('click', async () => {
+    const r = dash.rows.find(x => x.sid === dash.sel); if (!r) return;
+    const to = $('moveClass').value; if (!to) return;
+    $('moveBtn').disabled = true;
+    try { await B.setStudentClass(r.uid, Number(to)); r.classId = Number(to); toast(`${r.name} is now in ${clsName(to)}.`); drawClasses(); drawFilter(); draw(); }
+    catch (er) { $('moveMsg').textContent = er.message; }
+    $('moveBtn').disabled = false;
+  });
   function draw(focusSearch) {
-    Progress.renderDashboard($('dashBody'), dash.rows, {
+    const rows = shownRows();
+    if (dash.sel && !rows.some(r => r.sid === dash.sel)) dash.sel = '';
+    $('classCount').textContent = dash.cls === '' ? '' : `${rows.length} student${rows.length === 1 ? '' : 's'} in ${dash.cls === 'none' ? 'no class' : clsName(dash.cls)}`;
+    Progress.renderDashboard($('dashBody'), rows, {
       sel: dash.sel, search: dash.search, sort: dash.sort,
       onSelect: id => { dash.sel = id; draw(); const d = $('studentDetail'); if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
       onSearch: v => { dash.search = v; draw(true); },
@@ -79,21 +151,17 @@
     });
     if (focusSearch) { const i = $('dashSearch'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
     $('dangerZone').classList.toggle('hidden', !dash.sel);
+    $('moveZone').classList.toggle('hidden', !dash.sel || !classes.length);
+    if (dash.sel) { const r = dash.rows.find(x => x.sid === dash.sel); if (r && r.classId != null) $('moveClass').value = String(r.classId); $('moveMsg').textContent = r ? `Now in ${clsName(r.classId)}.` : ''; }
     $('delMsg').textContent = ''; armed = false; $('delBtn').textContent = 'Delete results';
   }
   $('dashRefresh').addEventListener('click', openDashboard);
   $('dashCopy').addEventListener('click', () => {
-    const text = Progress.tableText(dash.rows);
+    const text = Progress.tableText(shownRows());
     const fail = () => toast('Copy was blocked. Try again or use another browser.');
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast('Copied. Paste it into Excel.'), fail); else fail();
   });
   $('dashLogout').addEventListener('click', async () => { await B.signOut(); dash = { rows: [], sel: '', search: '', sort: 'stars' }; $('dashBody').innerHTML = ''; gate('lsignin'); });
-  $('codeSave').addEventListener('click', async () => {
-    const c = $('codeNew').value.trim();
-    if (c.length < 4) { $('codeMsg').textContent = 'Use at least 4 characters.'; return; }
-    try { await B.setJoinCode(c); $('codeNow').textContent = c; $('codeNew').value = ''; $('codeMsg').textContent = 'Class code changed.'; }
-    catch (e) { $('codeMsg').textContent = e.message; }
-  });
   let armed = false;
   $('delBtn').addEventListener('click', async () => {
     const r = dash.rows.find(x => x.sid === dash.sel); if (!r) return;
@@ -128,7 +196,7 @@
       <tr><td data-l="Account">${esc(a.student_id && /@students\./.test(a.email || '') ? a.student_id : a.email)}</td>
       <td data-l="Name">${esc(a.name || '')}</td>
       <td data-l="Roles">${a.roles.length ? a.roles.map(r => `<span class="rolechip ${r}">${ROLE_NAMES[r] || esc(r)}</span>`).join(' ') : '<span class="muted">none</span>'}</td>
-      <td data-l=""><div class="acts">${btn(a, 'lecturer')}${btn(a, 'superadmin')}${isStaff(a) ? '' : `<button type="button" class="ghost rbtn abtn" data-u="${esc(a.user_id)}" data-act="edit">Edit</button><button type="button" class="ghost rbtn abtn del" data-u="${esc(a.user_id)}" data-act="del">Delete account</button>`}</div></td></tr>
+      <td data-l=""><div class="racts">${btn(a, 'lecturer')}${btn(a, 'superadmin')}${isStaff(a) ? '' : `<button type="button" class="ghost rbtn abtn" data-u="${esc(a.user_id)}" data-act="edit">Edit</button><button type="button" class="ghost rbtn abtn del" data-u="${esc(a.user_id)}" data-act="del">Delete account</button>`}</div></td></tr>
       ${roles.edit === a.user_id ? editRow(a) : ''}`).join('')}</tbody></table>`;
     $('rolesMsg').textContent = `${all.length} account${all.length === 1 ? '' : 's'}` + (hit.length > shown.length ? ` · showing ${shown.length} of ${hit.length}: search to find others` : '') + (roles.note ? ` · ${roles.note}` : '');
   }

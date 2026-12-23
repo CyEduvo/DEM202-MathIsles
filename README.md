@@ -8,6 +8,112 @@ A 3D island-hopping maths game for **DEM202 Essential Mathematics for Coding**. 
 
 Until `config.js` has the Supabase values, the game runs in preview mode: everything plays, but nothing is saved.
 
+## How to play
+
+A quick guide for students. The pictures come from the real game.
+
+### 1. Sign in
+
+Type your **student ID** and **password**, then press **Set sail**.
+
+<img src="docs/screenshots/01-signin.jpg" alt="Sign-in screen with student ID and password" width="720">
+
+First time? Press **Create your account**. Type your name, your student ID (letters and numbers only, like E07260686), a password with at least 8 characters, and the **class code** your lecturer gives you.
+
+<img src="docs/screenshots/02-create-account.jpg" alt="Create your account form" width="720">
+
+### 2. Make your explorer
+
+Choose how your character looks, then press **Save my look**. You can change it any time with the **Wardrobe** button at the top.
+
+<img src="docs/screenshots/03-make-your-explorer.jpg" alt="Wardrobe for choosing your character" width="720">
+
+### 3. Pick an island
+
+Each island is one day's topic. Tap an island on the map or in the list on the right. The **Learning Hut** has short lesson cards for every island, so read them first if a topic is new.
+
+<img src="docs/screenshots/04-island-map.jpg" alt="Island map with the list of islands" width="720">
+
+<img src="docs/screenshots/05-learning-hut.jpg" alt="Learning Hut lesson cards" width="720">
+
+Before you start, the island tells you what to expect: 25 questions, a checkpoint every 5, 3 lives, then a bonus round.
+
+<img src="docs/screenshots/06-island-start.jpg" alt="Island start card" width="720">
+
+### 4. Answer the questions
+
+Read the question, then tap the answer **A**, **B** or **C** (or press the letter on the keyboard). Your explorer jumps to that stepping stone.
+
+<img src="docs/screenshots/07-question.jpg" alt="A question with three answers" width="720">
+
+Stuck? Tap **Hint**. Bill the hornbill shows the first step. A right answer after a hint still counts, but gives fewer coins.
+
+<img src="docs/screenshots/08-hint.jpg" alt="The hint from Bill the hornbill" width="720">
+
+A right answer gives you coins. Answer a few in a row for a streak bonus.
+
+<img src="docs/screenshots/09-right-answer.jpg" alt="A right answer with coins" width="720">
+
+A wrong answer costs one life, and the crocodile snaps. Then the game shows you how to do it, step by step. Read it, then press **Next**.
+
+<img src="docs/screenshots/10-wrong-answer.jpg" alt="The crocodile after a wrong answer" width="720">
+
+<img src="docs/screenshots/11-explanation.jpg" alt="The explanation after a wrong answer" width="720">
+
+If you lose all 3 lives, you go back to the last checkpoint and get new questions. Your lives fill up again at every checkpoint.
+
+### 5. Bonus round and rewards
+
+After 25 questions comes the **bonus round**: 3 quick questions in 60 seconds.
+
+<img src="docs/screenshots/12-bonus-round.jpg" alt="Bonus round start card" width="720">
+
+Then you see your stars, coins and time. 90% right gives 3 stars, 70% gives 2, and 50% gives 1. You may win **trophies** too.
+
+<img src="docs/screenshots/13-island-cleared.jpg" alt="Island cleared card with stars and trophies" width="720">
+
+Open your **treasure chest** for coins and sometimes new clothes. More stars give a better chest. If you don't open it now, it waits in your **Inventory**.
+
+<img src="docs/screenshots/14-treasure-chest.jpg" alt="Treasure chest" width="720">
+
+### 6. Inventory, house and progress
+
+The buttons at the top open your **Inventory** (chests, trophies and items), **My house** and **My progress**.
+
+<img src="docs/screenshots/15-trophies.jpg" alt="Trophies in the inventory" width="720">
+
+In **My house** you can place your trophies and furniture, move them and turn them. Press **Save my room** when you're done.
+
+<img src="docs/screenshots/16-my-house.jpg" alt="My house with a trophy placed" width="720">
+
+**My progress** shows how well you do on each day's topic, so you know what to practise next.
+
+<img src="docs/screenshots/17-my-progress.jpg" alt="My progress with topic strengths" width="720">
+
+### 7. Exam Volcano
+
+Exam Volcano mixes questions from every day, like the exam. Here a wrong answer brings a little dragon instead of the crocodile.
+
+<img src="docs/screenshots/18-exam-volcano.jpg" alt="Exam Volcano lava ride with the mini dragon" width="720">
+
+## For lecturers: the dashboard
+
+Open `lecturer.html` and sign in with your lecturer email. The dashboard shows the whole class's strengths on each topic, the topics to reteach first, and every student's results. The pictures below use made-up sample students.
+
+<img src="docs/screenshots/19-lecturer-dashboard.jpg" alt="Lecturer dashboard with classes and class strengths" width="720">
+
+**Classes:** each class has its own class code. Students type their class's code when they create their account, and that puts them in the class.
+
+- Add a class with **Add class** (a name and a code).
+- Use **Rename or change code** to change a class's name or code. Change the code after everyone has joined, so strangers can't join.
+- **Delete** removes an empty class. Move its students to another class first.
+- Use **Show** to see one class at a time, or all classes together. The numbers, the reteach list, the student table and **Copy table for Excel** all follow it.
+- To move a student, click them in the table, then use **Move this student to another class**.
+
+<img src="docs/screenshots/20-class-filter.jpg" alt="Class filter showing one class" width="720">
+
+Students who signed up before classes existed are all in **Main class**, which uses the old class code.
+
 ## What's inside
 
 | Day | Island | Topics |
@@ -51,7 +157,7 @@ There are 140 kinds of question, from 15 to 27 on each day's island. Numbers are
 
 **My progress** shows each student their stars (out of 24), coins, characters (out of 9), trophies (out of 44), questions answered and percent right overall, a chart of their strengths on each day's topic, their results on each island, the skills to practise next and their recent games.
 
-**The lecturer dashboard** shows the whole class's strengths on each day's topic, the topics to reteach first, a list of students, and each student's weakest skills and recent games. From there the lecturer can copy the table for Excel, change the class code and delete one student's results.
+**The lecturer dashboard** shows the whole class's strengths on each day's topic, the topics to reteach first, a list of students, and each student's weakest skills and recent games. From there the lecturer can add classes, each with its own class code, show one class at a time, move a student to another class, copy the table for Excel and delete one student's results.
 
 **Settings** are the round buttons at the top right: music on or off, graphics (Auto, High, Medium or Low; Auto lowers the quality by itself on slow lab computers), full screen and log out. The game also moves less when the computer is set to reduce motion.
 
@@ -87,7 +193,7 @@ There are 140 kinds of question, from 15 to 27 on each day's island. Numbers are
    where lower(email) = lower('you@example.com')
    on conflict do nothing;
    ```
-4. In the dashboard, set the **class code** and give it to the students. After everyone has joined, change it so nobody else can join.
+4. In the dashboard, under **Classes**, set the code for **Main class** (or add a class for each group) and give each class its code. After everyone has joined, change it so nobody else can join.
 5. To play the game yourself, sign in on the game page with your **email** (instead of a student ID) and the same password. Your games are saved, but the dashboard keeps them out of the class results.
 
 ### 4. Students
@@ -108,7 +214,7 @@ If a student forgets their password, delete their user in Supabase (**Authentica
 
 Every account has one or more roles:
 
-- **Student**: plays the game and sees only their own results. Everyone who joins with the class code is a student.
+- **Student**: plays the game and sees only their own results. Everyone who joins with a class code is a student.
 - **Lecturer**: opens the dashboard and sees the whole class. A lecturer can also play the game (sign in with your email); those games are kept out of the class results.
 - **Superadmin**: a lecturer who can also give and take away the lecturer and superadmin roles, in **Accounts and roles** on the dashboard. A superadmin can't remove their own superadmin role, so the class always has one.
 
@@ -125,7 +231,7 @@ Both work only on accounts that are not lecturers or superadmins, and the databa
 
 - Students see only their own results. The database rules enforce this, not the game.
 - Only accounts listed in the `lecturers` table can see the whole class.
-- Anyone with the address can open the game itself, because GitHub Pages sites are public. Without the class code, they can't save anything.
+- Anyone with the address can open the game itself, because GitHub Pages sites are public. Without a class code, they can't save anything.
 - Coins, medals, chests, unlocks and purchases are worked out in the database (`finish_run`, `open_chest`, `buy_item`, `save_avatar`), not trusted from the game. The database checks that a game was started first, took a believable time, has 25 main answers that match the island, and can be saved only once. Students can't write to the score, coin or wardrobe tables directly.
 - What the database can't check is whether each answer was really right, because the questions are made in the browser. A determined student who reads the game's code could still claim right answers. Treat the dashboard as practice data, not as a formal assessment.
 - Names are shown as plain text everywhere, and the database strips `<` and `>` from them. When you copy the table to Excel, names that start with `=`, `+`, `-` or `@` get a `'` in front so they can't run as formulas.

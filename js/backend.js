@@ -76,7 +76,7 @@ window.Backend = (() => {
   };
   function buildRecord(p, runs, answers, state, trophies, house) {
     state = state || {};
-    const r = { sid: p.student_id, name: p.name, uid: p.id, islands: {}, topics: {}, kinds: {}, history: [], hints: 0, points: 0, updated: 0,
+    const r = { sid: p.student_id, name: p.name, uid: p.id, classId: p.class_id == null ? null : p.class_id, islands: {}, topics: {}, kinds: {}, history: [], hints: 0, points: 0, updated: 0,
       avatar: p.avatar || {}, gender: p.gender || null, coins: state.coins || 0, owned: state.owned || [], unlocked: state.unlocked || [],
       trophies: (trophies || []).map(t => t.id), house: house ? house.layout : null, chests: [] };
     runs.slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).forEach(x => {
@@ -291,11 +291,30 @@ window.Backend = (() => {
     const { error } = await sb.from('class_settings').update({ join_code: String(code).trim() }).eq('id', 1);
     if (error) throw new Error(nice(error));
   }
+  // classes: each has its own class code (lecturers only; the database checks this)
+  async function listClasses() {
+    const { data, error } = await sb.from('classes').select('id,name,join_code').order('id');
+    if (error) throw new Error(notSetUp(error) ? 'Run the latest setup.sql in Supabase first.' : nice(error));
+    return data || [];
+  }
+  async function saveClass(id, name, code) {
+    const { data, error } = await sb.rpc('save_class', { p_id: id == null ? null : id, p_name: String(name || ''), p_code: String(code || '') });
+    if (error) throw new Error(notSetUp(error) ? 'Run the latest setup.sql in Supabase first.' : nice(error));
+    return data;
+  }
+  async function deleteClass(id) {
+    const { error } = await sb.rpc('delete_class', { p_id: id });
+    if (error) throw new Error(notSetUp(error) ? 'Run the latest setup.sql in Supabase first.' : nice(error));
+  }
+  async function setStudentClass(uid, classId) {
+    const { error } = await sb.rpc('set_student_class', { p_user: uid, p_class: classId });
+    if (error) throw new Error(notSetUp(error) ? 'Run the latest setup.sql in Supabase first.' : nice(error));
+  }
   async function deleteStudent(uid) {
     const { error } = await sb.from('profiles').delete().eq('id', uid);
     if (error) throw new Error(nice(error));
   }
 
   return { mode, normId, idOk, nice, adminUpdateAccount, adminDeleteAccount, rules, hasStoredSession, session, myProfile, myRecord, studentSignIn, studentSignUp, joinClass, joinAsLecturer, isSuperadmin, listAccounts, setRole, startRun, finishRun, openChest, buyItem, saveAvatar, saveHouse, signOut,
-    lecturerSignIn, lecturerSignUp, isLecturer, emailConfirmOn, currentEmail, allRecords, getJoinCode, setJoinCode, deleteStudent, starsFor };
+    lecturerSignIn, lecturerSignUp, isLecturer, emailConfirmOn, currentEmail, allRecords, getJoinCode, setJoinCode, deleteStudent, listClasses, saveClass, deleteClass, setStudentClass, starsFor };
 })();
