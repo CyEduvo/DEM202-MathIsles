@@ -104,7 +104,7 @@
   });
 
   // ---------------- accounts and roles (superadmins only; the database checks this too) ----------------
-  const roles = { list: null, search: '', me: '' };
+  const roles = { list: null, search: '', me: '', edit: '', note: '' };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const ROLE_NAMES = { student: 'Student', lecturer: 'Lecturer', superadmin: 'Superadmin' };
   async function loadRoles() {
@@ -128,13 +128,54 @@
       <tr><td data-l="Account">${esc(a.student_id && /@students\./.test(a.email || '') ? a.student_id : a.email)}</td>
       <td data-l="Name">${esc(a.name || '')}</td>
       <td data-l="Roles">${a.roles.length ? a.roles.map(r => `<span class="rolechip ${r}">${ROLE_NAMES[r] || esc(r)}</span>`).join(' ') : '<span class="muted">none</span>'}</td>
-      <td data-l="">${btn(a, 'lecturer')} ${btn(a, 'superadmin')}</td></tr>`).join('')}</tbody></table>`;
-    $('rolesMsg').textContent = `${all.length} account${all.length === 1 ? '' : 's'}` + (hit.length > shown.length ? ` · showing ${shown.length} of ${hit.length}: search to find others` : '');
+      <td data-l="">${btn(a, 'lecturer')} ${btn(a, 'superadmin')}${isStaff(a) ? '' : ` <button type="button" class="ghost rbtn abtn" data-u="${esc(a.user_id)}" data-act="edit">Edit</button> <button type="button" class="ghost rbtn abtn del" data-u="${esc(a.user_id)}" data-act="del">Delete account</button>`}</td></tr>
+      ${roles.edit === a.user_id ? editRow(a) : ''}`).join('')}</tbody></table>`;
+    $('rolesMsg').textContent = `${all.length} account${all.length === 1 ? '' : 's'}` + (hit.length > shown.length ? ` · showing ${shown.length} of ${hit.length}: search to find others` : '') + (roles.note ? ` · ${roles.note}` : '');
   }
+  // superadmins: fix a student's name, student ID or password, or delete the account (students only)
+  function editRow(a) {
+    return `<tr class="editrow"><td colspan="4"><form class="acctedit" data-u="${esc(a.user_id)}">
+      <p class="muted">${a.student_id ? '' : 'This account never finished joining the class. Type the student\'s real name and student ID, and a new password, then tell them to sign in with that ID. '}A student ID change also changes what they sign in with. Leave the password empty to keep it.</p>
+      <div class="row2">
+        <label>Name <input name="name" maxlength="60" value="${esc(a.name || '')}" required></label>
+        <label>Student ID <input name="sid" maxlength="20" value="${esc(a.student_id || '')}" required></label>
+        <label>New password <input name="pw" type="text" maxlength="72" autocomplete="off" placeholder="at least 8 characters"></label>
+      </div>
+      <div class="row2"><button class="next rbtn" type="submit">Save</button><button class="ghost rbtn" type="button" data-act="cancel">Cancel</button></div>
+    </form></td></tr>`;
+  }
+  $('rolesList').addEventListener('submit', async e => {
+    const f = e.target.closest('.acctedit'); if (!f) return;
+    e.preventDefault();
+    const a = (roles.list || []).find(x => x.user_id === f.dataset.u); if (!a) return;
+    const name = f.elements.name.value.trim(), sidNew = f.elements.sid.value.trim(), pw = f.elements.pw.value;
+    if (!B.idOk(sidNew)) { $('rolesMsg').textContent = 'A student ID can only have letters, numbers, dots, dashes and underscores (2 to 20 characters).'; return; }
+    if (pw && pw.length < 8) { $('rolesMsg').textContent = 'Choose a password with at least 8 characters.'; return; }
+    const go = f.querySelector('button[type=submit]'); go.disabled = true; go.textContent = 'Saving…';
+    try {
+      const signIn = await B.adminUpdateAccount(a.user_id, name, sidNew, pw);
+      roles.edit = '';
+      await loadRoles();
+      roles.note = `Saved: ${name} signs in with student ID ${signIn}${pw ? ' and the new password' : ''}.`; drawRoles();
+      openDashboard();
+    } catch (er) { $('rolesMsg').textContent = er.message; go.disabled = false; go.textContent = 'Save'; }
+  });
   $('rolesLoad').addEventListener('click', loadRoles);
   $('rolesSearch').addEventListener('input', e => { roles.search = e.target.value; if (roles.list) drawRoles(); });
   $('rolesList').addEventListener('click', async e => {
     const b = e.target.closest('.rbtn'); if (!b) return;
+    if (b.dataset.act === 'cancel') { roles.edit = ''; drawRoles(); return; }
+    roles.note = '';
+    if (b.dataset.act === 'edit') { roles.edit = roles.edit === b.dataset.u ? '' : b.dataset.u; drawRoles(); return; }
+    if (b.dataset.act === 'del') {
+      const d = (roles.list || []).find(x => x.user_id === b.dataset.u); if (!d) return;
+      if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Click again: delete for good'; setTimeout(() => { if (b.isConnected && b.dataset.armed === '1') drawRoles(); }, 5000); return; }
+      b.disabled = true;
+      try { await B.adminDeleteAccount(d.user_id); if (roles.edit === d.user_id) roles.edit = ''; roles.note = `Deleted ${d.email} and all its games.`; await loadRoles(); openDashboard(); }
+      catch (er) { $('rolesMsg').textContent = er.message; b.disabled = false; }
+      return;
+    }
+    if (b.type === 'submit') return;
     const a = (roles.list || []).find(x => x.user_id === b.dataset.u); if (!a) return;
     const on = b.dataset.on === '1', role = b.dataset.r;
     if (!on && b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Click again to confirm'; setTimeout(() => { if (b.isConnected) drawRoles(); }, 4000); return; }

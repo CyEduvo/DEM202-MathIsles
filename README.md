@@ -114,6 +114,13 @@ Every account has one or more roles:
 
 To add a lecturer: they choose **Create the lecturer account** on `lecturer.html`, then a superadmin presses **Make lecturer** next to their email.
 
+Superadmins can also fix or remove student accounts in **Accounts and roles**:
+
+- **Edit**: change a student's name or student ID, or give them a new password. A new student ID also changes what they sign in with. An account that never finished joining the class (roles shows "none") gets its profile here.
+- **Delete account**: removes the account with all its games, coins, trophies and house. Click twice to confirm.
+
+Both work only on accounts that are not lecturers or superadmins, and the database checks this (`admin_update_account`, `admin_delete_account`). Sign-up now refuses a student ID with anything other than letters, numbers, dots, dashes and underscores, so an ID like `name@student` can't leave a half-made account again.
+
 ## Who can see what
 
 - Students see only their own results. The database rules enforce this, not the game.

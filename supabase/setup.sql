@@ -810,3 +810,87 @@ begin
   update public.profiles p set email = u.email from auth.users u where u.id = p.id and p.email is distinct from u.email;
 end;
 $$;
+
+-- ---------- superadmins: fix or remove a student account ----------
+-- Only for accounts that are not lecturers or superadmins (take those roles away first).
+-- pgcrypto is already on in every Supabase project; this line only makes sure.
+create extension if not exists pgcrypto with schema extensions;
+
+-- Change a student's name or student ID, or give them a new password. A student ID change also changes
+-- what they sign in with. An account that never finished joining the class gets its profile here.
+-- Returns the student ID they now sign in with.
+create or replace function public.admin_update_account(p_user uuid, p_name text, p_student_id text, p_password text)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  v_email text; v_domain text; v_new_email text; v_prof public.profiles%rowtype; v_has_prof boolean;
+begin
+  if not public.is_superadmin() then raise exception 'Only a superadmin can do this.'; end if;
+  select email into v_email from auth.users where id = p_user;
+  if not found then raise exception 'That account does not exist.'; end if;
+  if exists (select 1 from public.user_roles where user_id = p_user and role in ('lecturer', 'superadmin')) then
+    raise exception 'This is a lecturer or superadmin account. Take those roles away first.';
+  end if;
+  select * into v_prof from public.profiles where id = p_user;
+  v_has_prof := found;
+  -- same rules as joining the class
+  p_name := left(trim(regexp_replace(coalesce(p_name, ''), '[[:cntrl:]<>]', '', 'g')), 60);
+  p_student_id := upper(regexp_replace(coalesce(p_student_id, ''), '\s', '', 'g'));
+  if p_name = '' then p_name := coalesce(v_prof.name, ''); end if;
+  if p_student_id = '' then p_student_id := coalesce(v_prof.student_id, ''); end if;
+  if p_student_id !~ '^[A-Z0-9._-]{2,20}$' then
+    raise exception 'A student ID can only have letters, numbers, dots, dashes and underscores (2 to 20 characters).';
+  end if;
+  if length(p_name) < 1 then raise exception 'Type the student''s name.'; end if;
+  if exists (select 1 from public.profiles where student_id = p_student_id and id <> p_user) then
+    raise exception 'Another student already has the ID %.', p_student_id;
+  end if;
+  if coalesce(p_password, '') <> '' and length(p_password) < 8 then
+    raise exception 'Choose a password with at least 8 characters.';
+  end if;
+
+  -- the sign-in address follows the student ID: ID@school domain
+  v_domain := split_part(coalesce(v_email, ''), '@', 2);
+  if v_domain = '' or v_domain = 'students.example.com' then v_domain := 'eduvoacademy.edu.my'; end if;
+  v_new_email := regexp_replace(lower(p_student_id), '[^a-z0-9._-]', '_', 'g') || '@' || v_domain;
+  if v_new_email is distinct from lower(v_email) then
+    if exists (select 1 from auth.users where lower(email) = v_new_email and id <> p_user) then
+      raise exception 'Another account already signs in as %. Delete that account first if it is not used.', p_student_id;
+    end if;
+    update auth.users set email = v_new_email, updated_at = now() where id = p_user;
+    update auth.identities set identity_data = jsonb_set(identity_data, '{email}', to_jsonb(v_new_email))
+    where user_id = p_user and provider = 'email';
+  end if;
+  -- a made-up school address can't receive mail, so the account counts as confirmed
+  update auth.users set email_confirmed_at = coalesce(email_confirmed_at, now()) where id = p_user;
+  if coalesce(p_password, '') <> '' then
+    update auth.users set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf', 10)), updated_at = now()
+    where id = p_user;
+  end if;
+
+  if v_has_prof then
+    update public.profiles set name = p_name, student_id = p_student_id, email = v_new_email where id = p_user;
+  else
+    insert into public.profiles (id, student_id, name, email) values (p_user, p_student_id, p_name, v_new_email);
+  end if;
+  insert into public.user_roles (user_id, role) values (p_user, 'student') on conflict do nothing;
+  return p_student_id;
+end;
+$$;
+revoke all on function public.admin_update_account(uuid, text, text, text) from public, anon;
+grant execute on function public.admin_update_account(uuid, text, text, text) to authenticated;
+
+-- Delete a student account with all its games, coins, trophies and house.
+create or replace function public.admin_delete_account(p_user uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_superadmin() then raise exception 'Only a superadmin can do this.'; end if;
+  if p_user = auth.uid() then raise exception 'You cannot delete your own account.'; end if;
+  if not exists (select 1 from auth.users where id = p_user) then raise exception 'That account does not exist.'; end if;
+  if exists (select 1 from public.user_roles where user_id = p_user and role in ('lecturer', 'superadmin')) then
+    raise exception 'This is a lecturer or superadmin account. Take those roles away first.';
+  end if;
+  delete from auth.users where id = p_user;   -- everything else of theirs goes with it
+end;
+$$;
+revoke all on function public.admin_delete_account(uuid) from public, anon;
+grant execute on function public.admin_delete_account(uuid) to authenticated;

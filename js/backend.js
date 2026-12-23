@@ -27,6 +27,7 @@ window.Backend = (() => {
     if (/invalid login credentials/i.test(m)) return 'That student ID or password is not right.';
     if (/already registered|already exists|User already/i.test(m)) return 'An account with that student ID already exists. Try signing in.';
     if (/password should be at least|weak password/i.test(m)) return 'Choose a longer password (at least 8 characters).';
+    if (/Name and student ID are needed/i.test(m)) return 'Type your name and your student ID. A student ID uses only letters and numbers, no @ or spaces.';
     if (/Wrong class code/i.test(m)) return 'That class code is not right. Ask your lecturer for it.';
     if (/student_id|duplicate key/i.test(m)) return 'That student ID is already in use. Ask your lecturer.';
     if (/Email not confirmed/i.test(m)) return 'This account is not active yet. Ask your lecturer to turn off email confirmation in Supabase.';
@@ -250,6 +251,18 @@ window.Backend = (() => {
     const { error } = await sb.rpc('set_role', { p_user: uid, p_role: role, p_on: !!on });
     if (error) throw new Error(notSetUp(error) ? 'Run the latest setup.sql in Supabase first.' : nice(error));
   }
+  // superadmins: fix or remove a student account (the database checks every rule again)
+  async function adminUpdateAccount(uid, name, studentId, password) {
+    const { data, error } = await sb.rpc('admin_update_account', { p_user: uid, p_name: String(name || ''), p_student_id: String(studentId || ''), p_password: String(password || '') });
+    if (error) throw new Error(notSetUp(error) ? 'Run the latest setup.sql in Supabase first.' : nice(error));
+    return data;
+  }
+  async function adminDeleteAccount(uid) {
+    const { error } = await sb.rpc('admin_delete_account', { p_user: uid });
+    if (error) throw new Error(notSetUp(error) ? 'Run the latest setup.sql in Supabase first.' : nice(error));
+  }
+  const ID_OK = /^[A-Z0-9._-]{2,20}$/;   // the same rule the database uses
+  const idOk = id => ID_OK.test(normId(id));
   async function currentEmail() { const s = await session(); return s ? s.user.email : ''; }
   async function allRecords() {
     // lecturers' and superadmins' own games are not class results
@@ -283,6 +296,6 @@ window.Backend = (() => {
     if (error) throw new Error(nice(error));
   }
 
-  return { mode, normId, nice, rules, hasStoredSession, session, myProfile, myRecord, studentSignIn, studentSignUp, joinClass, joinAsLecturer, isSuperadmin, listAccounts, setRole, startRun, finishRun, openChest, buyItem, saveAvatar, saveHouse, signOut,
+  return { mode, normId, idOk, nice, adminUpdateAccount, adminDeleteAccount, rules, hasStoredSession, session, myProfile, myRecord, studentSignIn, studentSignUp, joinClass, joinAsLecturer, isSuperadmin, listAccounts, setRole, startRun, finishRun, openChest, buyItem, saveAvatar, saveHouse, signOut,
     lecturerSignIn, lecturerSignUp, isLecturer, emailConfirmOn, currentEmail, allRecords, getJoinCode, setJoinCode, deleteStudent, starsFor };
 })();

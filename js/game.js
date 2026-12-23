@@ -63,6 +63,7 @@
     const name = $('upName').value.trim(), id = $('upId').value.trim(), pw = $('upPw').value, pw2 = $('upPw2').value, code = $('upCode').value.trim();
     if (!name || !id || !pw || !code) { $('loginErr').textContent = 'Fill in every box.'; return; }
     if (B.normId(id).length < 2) { $('loginErr').textContent = 'That student ID looks too short.'; return; }
+    if (!B.idOk(id)) { $('loginErr').textContent = 'Type only your student ID, like E07260686. Use letters and numbers, no @ or spaces.'; return; }
     if (pw.length < 8) { $('loginErr').textContent = 'Choose a password with at least 8 characters.'; return; }
     if (pw !== pw2) { $('loginErr').textContent = 'The two passwords are not the same.'; return; }
     musicOnGesture();
